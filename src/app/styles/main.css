@@ -30,7 +30,7 @@
   --color-on-band: #e6eeec;
   --color-on-band-muted: #a3b5b2;
   --color-band-edge: #3a4a51;
-  --color-mark: #bcd2cd; /* the header's mark: sea-mist, the same in both themes */
+  --color-mark: #f28a4e; /* the cut in the header's logo: night rust in both themes, for 3:1 on the band */
 
   --radius-control: 3px;
   --radius-panel: 4px;

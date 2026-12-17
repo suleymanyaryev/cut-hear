@@ -1,6 +1,6 @@
 # Changelog
 
-What changed for the person using Audio Splitter, release by release. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+What changed for the person using CutHear, release by release. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Versions
 
@@ -17,6 +17,10 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 - Pushing a `v*` tag that is on `main` publishes that commit to GitHub Pages (`.github/workflows/deploy.yml`). When its deploy job fails, re-run it with "Re-run failed jobs", not "Re-run all jobs".
 
 ## [Unreleased]
+
+### Changed
+
+- Audio Splitter is now called CutHear, with a new logo: a waveform cut by a rust line in the gap between two sounds. It shows in the header, the browser tab, the installed app's icon and the preview a shared link shows.
 
 ## [2.3.0] - 2026-11-30
 

@@ -1,5 +1,5 @@
 ---
-name: Audio Splitter
+name: CutHear
 description: Silence is the material. Every gap is one sea-mist field, audio is graphite on it, slate is for what you press, and rust marks only the cuts.
 colors:
   ink: '#1B2326'
@@ -21,7 +21,7 @@ colors:
   on-band: '#E6EEEC'
   on-band-muted: '#A3B5B2'
   band-edge: '#3A4A51'
-  mark: '#BCD2CD'
+  mark: '#F28A4E'
   ink-dark: '#E2E9E7'
   muted-dark: '#98A6A3'
   ground-dark: '#101618'
@@ -230,13 +230,13 @@ components:
     size: '20px'
 ---
 
-# Design System: Audio Splitter
+# Design System: CutHear
 
 ## Overview
 
 **Creative North Star: "Next to Silence"**
 
-On an ECM sleeve, quiet is the field the music sits on. Audio Splitter draws a source file that way: every gap is one sea-mist field in every view, tracks are graphite waveforms and slate blocks laid on it, and a split reads as a rust line you can see before you read a number. The world refuses the dark audio editor with a bright blue waveform, the studio-gear look, the grey screen with one accent, decoration that competes with the waveforms, and dense tiny technical type.
+On an ECM sleeve, quiet is the field the music sits on. CutHear draws a source file that way: every gap is one sea-mist field in every view, tracks are graphite waveforms and slate blocks laid on it, and a split reads as a rust line you can see before you read a number. The world refuses the dark audio editor with a bright blue waveform, the studio-gear look, the grey screen with one accent, decoration that competes with the waveforms, and dense tiny technical type.
 
 By day the ground is fog and the panels are sleeve white; by night the ground is slate-black, the panels a step lighter and the gaps deep-sea. Ink and audio are graphite, inverted at night. Slate is the colour of what you press, of the header band and of the track blocks. Rust marks splits and the silence threshold, and nothing else. A `data-theme` attribute on `<html>` carries the theme in effect; how it is set is in [docs/architecture.md](docs/architecture.md#the-theme).
 
@@ -272,11 +272,11 @@ Every token has a dark value (`*-dark` in the frontmatter) except `mark`.
 - **On Band** (`on-band`): header text; the fill and focus ring of the inverse controls.
 - **On Band Muted** (`on-band-muted`): quiet header text.
 - **Band Edge** (`band-edge`): the band's bottom rule and the file chip's border.
-- **Mark** (`mark`): the header's sea-mist mark, the same in both themes; never rust, which falls short of 3:1 on slate.
+- **Mark** (`mark`): the cut in the header's logo, the night rust in both themes, since day rust falls short of 3:1 on slate.
 
 ### Named Rules
 
-**The Rust Rule.** Rust marks a split, the silence threshold, a destructive action or an invalid value, and nothing else: not hover, not selection, not links, not emphasis, not a progress fill, not the brand mark. A split item in the track strip is a split, so it takes rust when it is hovered, focused or selected.
+**The Rust Rule.** Rust marks a split, the silence threshold, a destructive action or an invalid value, and nothing else: not hover, not selection, not links, not emphasis, not a progress fill. The logo's cut line and wordmark bar are rust because they are the split. A split item in the track strip is a split, so it takes rust when it is hovered, focused or selected.
 
 **The Slate Fill Rule.** Only a pressable thing is a slate fill. Panels, tooltips, sliders and progress are never slate.
 
@@ -322,7 +322,7 @@ Flat in both themes. Depth is two layers, the ground and the surface on it, spli
 
 ## Shapes
 
-Controls (buttons, fields, the file chip, the track strip and its blocks) have `control` corners, 3px; panels and dialogs `panel` corners, 4px; `full` is for what is round by nature: the slider, progress bars, split chips and the header's mark. Borders are 1px: hairline for panels and rows, control edge for controls, rust for danger and invalid. Canvas outlines are 1.5px ink with square corners.
+Controls (buttons, fields, the file chip, the track strip and its blocks) have `control` corners, 3px; panels and dialogs `panel` corners, 4px; `full` is for what is round by nature: the slider, progress bars, and split chips. Borders are 1px: hairline for panels and rows, control edge for controls, rust for danger and invalid. Canvas outlines are 1.5px ink with square corners.
 
 ### Named Rules
 
@@ -437,7 +437,7 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 
 ### Header band
 
-56px tall, 32px side padding. It holds the mark (a 20px `mark` disc with a 6px `band` hole), the product name in Headline, the file chip (Caption Strong), quiet text, and inverse controls only.
+56px tall, 32px side padding. It holds the logo (the 28px cut mark, then "Cut|Hear" in Headline; the cut and the bar in `mark`), the file chip (Caption Strong), quiet text, and inverse controls only.
 
 - **Theme button:** inverse `md`, named by the choice ("Theme: System"); its icon is the theme in effect, its menu checks the choice.
 

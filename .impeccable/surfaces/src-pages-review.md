@@ -7,7 +7,7 @@ related_targets: ["src/shared/ui","src/pages/load"]
 
 # Review screen, load screen and the shared/ui kit
 
-Scope: the review screen of Audio Splitter, the load screen, the header band, the dialogs and the `shared/ui` kit every screen uses. Mode: Operate. Built code-first. Canvas drawing code changes only through the `--color-*` tokens.
+Scope: the review screen of CutHear, the load screen, the header band, the dialogs and the `shared/ui` kit every screen uses. Mode: Operate. Built code-first. Canvas drawing code changes only through the `--color-*` tokens.
 
 Audience and task: the single user reviews proposed splits in a 1–3 h source file, fixes them by hand, renames tracks and exports. Daylight and evening use. Light and dark themes both ship, with a System/Light/Dark switch in the header (GitHub #1). Ruled out by the user: a studio-gear look, a coloured or blue "dark audio editor" waveform, gradients or shadows over the waveforms, decoration that competes with the waveforms, text below 12 px.
 

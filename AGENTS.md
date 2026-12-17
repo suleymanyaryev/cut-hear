@@ -1,4 +1,4 @@
-# Audio Splitter
+# CutHear
 
 Browser-only Vue 3 + Vite + TypeScript app that proposes split points in long audio files; nothing is uploaded. pnpm only, Node 24 via `mise.toml`.
 

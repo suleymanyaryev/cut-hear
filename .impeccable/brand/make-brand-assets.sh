@@ -2,14 +2,16 @@
 # Regenerates the brand rasters in public/ from the sources in .impeccable/brand/ (run from the
 # repo root; needs playwright-cli with Google Chrome, ffmpeg and sips).
 #
-#   public/favicon.svg          copy of mark.svg (slate rounded square, mist disc, slate hole)
-#   public/og-image.png         1200x630, screenshot of og-image.html (Albert Sans from
-#                               src/app/styles/fonts, deterministic bars from a seeded generator)
+#   public/favicon.svg          copy of mark.svg (slate rounded square, the cut mark with three
+#                               bars a side, so it stays clear at tab sizes)
+#   public/og-image.png         1200x630, screenshot of og-image.html (the logo and the tagline on
+#                               slate; Albert Sans from src/app/styles/fonts)
 #   public/apple-touch-icon.png 180x180  } screenshots of icon.html#bleed (mark-bleed.svg: a
-#   public/icon-192.png         192x192  } full-bleed slate square, the disc inside the central
-#   public/icon-512.png         512x512  } 80%, so a maskable crop is safe)
-#   public/favicon.ico          16, 32 and 48 px images, screenshots of icon.html#bleed (square, so no
-#                               opaque corner pixels), packed by ffmpeg
+#   public/icon-192.png         192x192  } full-bleed slate square, the full cut mark inside the
+#   public/icon-512.png         512x512  } central 70%, so a maskable crop is safe)
+#   public/favicon.ico          16, 32 and 48 px images, screenshots of icon.html#small
+#                               (mark-small-bleed.svg: square, so no opaque corner pixels), packed
+#                               by ffmpeg
 #
 # Chrome renders at devicePixelRatio 1 here, so a viewport of WxH gives a WxH PNG.
 set -eu
@@ -39,6 +41,6 @@ shot "file://$src/icon.html#bleed" 180 180 "$out/apple-touch-icon.png"
 shot "file://$src/icon.html#bleed" 192 192 "$out/icon-192.png"
 shot "file://$src/icon.html#bleed" 512 512 "$out/icon-512.png"
 
-for s in 16 32 48; do shot "file://$src/icon.html#bleed" "$s" "$s" "$tmp/$s.png"; done
+for s in 16 32 48; do shot "file://$src/icon.html#small" "$s" "$s" "$tmp/$s.png"; done
 ffmpeg -y -v error -i "$tmp/16.png" -i "$tmp/32.png" -i "$tmp/48.png" \
   -map 0 -map 1 -map 2 -c:v png -pix_fmt rgba "$out/favicon.ico"

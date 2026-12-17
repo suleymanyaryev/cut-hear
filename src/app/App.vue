@@ -62,11 +62,30 @@ function discardAndReset() {
 
 <template>
   <header class="flex h-14 items-center gap-4 border-b border-band-edge bg-band px-8 text-on-band">
-    <!-- The mark: a sea-mist disc with a hole. -->
-    <span aria-hidden="true" class="grid size-5 shrink-0 place-items-center rounded-full bg-mark">
-      <span class="size-1.5 rounded-full bg-band" />
+    <!--
+    The cut mark: sound fades into a silent gap, and the cut sits in it. The same drawing as
+    public/icon-512.png; public/favicon.svg keeps three bars a side for tab sizes.
+    -->
+    <svg aria-hidden="true" viewBox="0 0 64 64" class="size-7 shrink-0" stroke-linecap="round">
+      <g stroke="currentColor" stroke-width="4">
+        <line x1="8" y1="26" x2="8" y2="38" />
+        <line x1="14" y1="17" x2="14" y2="47" />
+        <line x1="20" y1="22" x2="20" y2="42" />
+        <line x1="26" y1="29" x2="26" y2="35" />
+        <line x1="38" y1="28" x2="38" y2="36" />
+        <line x1="44" y1="14" x2="44" y2="50" />
+        <line x1="50" y1="20" x2="50" y2="44" />
+        <line x1="56" y1="25" x2="56" y2="39" />
+      </g>
+      <line x1="32" y1="8" x2="32" y2="56" stroke-width="4" class="stroke-mark" />
+    </svg>
+    <!-- The wordmark: the bar between the halves is a split. -->
+    <span class="flex items-center text-lg font-bold">
+      Cut<span
+        aria-hidden="true"
+        class="mx-[0.12em] h-[1.05em] w-[0.085em] rounded-[1px] bg-mark"
+      />Hear
     </span>
-    <span class="text-lg font-bold">Audio Splitter</span>
     <span
       v-if="chip"
       class="min-w-0 truncate rounded-control border border-band-edge px-2.5 py-1 text-xs font-semibold"

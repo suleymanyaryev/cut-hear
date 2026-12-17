@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The cut mark, three bars a side for tab sizes, on a full-bleed square for favicon.ico: sound fades into a gap, rust cuts it. -->
+  <rect width="64" height="64" fill="#26343A"/>
+  <g transform="translate(6.4 6.4) scale(.8)" stroke-width="5.5" stroke-linecap="round">
+    <g stroke="#E6EEEC">
+      <line x1="9" y1="18" x2="9" y2="46"/>
+      <line x1="17" y1="24" x2="17" y2="40"/>
+      <line x1="25" y1="30" x2="25" y2="34"/>
+      <line x1="39" y1="28" x2="39" y2="36"/>
+      <line x1="47" y1="12" x2="47" y2="52"/>
+      <line x1="55" y1="22" x2="55" y2="42"/>
+    </g>
+    <line x1="32" y1="6" x2="32" y2="58" stroke="#F28A4E"/>
+  </g>
+</svg>

@@ -1,6 +1,6 @@
 {
-  "name": "Audio Splitter",
-  "short_name": "Audio Splitter",
+  "name": "CutHear",
+  "short_name": "CutHear",
   "description": "Split one long audio file into separate tracks, in your browser.",
   "start_url": ".",
   "display": "standalone",

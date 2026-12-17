@@ -1,4 +1,4 @@
-# Audio Splitter
+# CutHear
 
 A browser-only tool that proposes where to cut a long audio file made of concatenated tracks, lets the user review those cuts, and exports each track as its own file.
 

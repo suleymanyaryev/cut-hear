@@ -1,6 +1,8 @@
-# Audio Splitter
+# CutHear
 
-Audio Splitter takes one long audio file of tracks played back to back and turns it into one file per track. It suggests where each track ends, lets you check every cut by eye and by ear, and writes the tracks to a folder without re-encoding them.
+_Listen first. Then cut here._
+
+CutHear takes one long audio file of tracks played back to back and turns it into one file per track. It suggests where each track ends, lets you check every cut by eye and by ear, and writes the tracks to a folder without re-encoding them.
 
 It runs entirely in the browser. The file is never uploaded: decoding, analysis and cutting all happen on your machine, through ffmpeg compiled to WebAssembly.
 
@@ -8,7 +10,7 @@ It runs entirely in the browser. The file is never uploaded: decoding, analysis 
 
 I work to music without vocals. It's easy to listen to, and it keeps me inside what I'm doing instead of pulling my attention somewhere else. For chores I put on familiar soundtracks from games and films. Either way the music must not be new to me, because something new is a distraction.
 
-That kind of music often comes as one long file: an hour or three of tracks played back to back. Split into separate tracks, it can go into a music player and be shuffled. Audio Splitter does that split.
+That kind of music often comes as one long file: an hour or three of tracks played back to back. Split into separate tracks, it can go into a music player and be shuffled. CutHear does that split.
 
 The project has a second, equal reason: I wanted to learn how digital audio works by watching the tool being built. Each milestone taught one idea and wrote it up as a short [concept note](#concept-notes) before any code was written. The signal processing is written by hand rather than taken from a library, because that's the part worth understanding.
 
