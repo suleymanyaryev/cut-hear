@@ -18,6 +18,8 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-18
+
 ### Changed
 
 - Audio Splitter is now called CutHear, with a new logo: a waveform cut by a rust line in the gap between two sounds. It shows in the header, the browser tab, the installed app's icon and the preview a shared link shows.
@@ -212,7 +214,8 @@ The first release: milestones 0 to 7.
 - A question before a setting change ("Replace your edits?") or "New file" ("Discard your edits?") throws edits away.
 - "Export to folder…": every track written by stream copy, without re-encoding, into a new subfolder named after the source file (`name (2)/` the second time). Files are named `01.m4a` or `01 Name.m4a` and tagged with title, track number and album. Cancel keeps the tracks already written.
 
-[unreleased]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.3.0...HEAD
+[unreleased]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.2.1...v2.3.0
 [2.2.1]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.1.0...v2.2.0
