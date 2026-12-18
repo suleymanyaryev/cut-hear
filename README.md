@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/favicon.svg" alt="CutHear logo" width="96" height="96">
+</p>
+
 # CutHear
 
 _Listen first. Then cut here._
