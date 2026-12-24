@@ -10,6 +10,8 @@ const {
   hint = '',
   reason = '',
   size = 'md',
+  disabled = false,
+  keepsFocus = false,
   variant = 'secondary',
 } = defineProps<{
   // Required: the icon alone gives a screen reader nothing to read. It is also the tooltip.
@@ -21,6 +23,13 @@ const {
   reason?: string
   // `md` is 36 px; `sm` (32 px) is for title rows; `xs` (24 px) is for table rows.
   size?: 'xs' | 'sm' | 'md'
+  disabled?: boolean
+  /*
+  For a button that its own press can turn off. The browser takes the focus from a disabled button,
+  and the user's next Enter or Space would go to the view on show. With this the button is only said
+  to be off (`aria-disabled`): it looks the same, lets no click through and keeps the focus.
+  */
+  keepsFocus?: boolean
   /*
   `primary` is the panel's one main action, filled like UiButton's primary; `ghost` is for in-row
   and player-bar buttons, bordered only on hover; `inverse` is only for the header band.
@@ -47,9 +56,11 @@ const SIZE_CLASSES = { xs: 'size-6', sm: 'size-8', md: 'size-9' }
 <template>
   <UiTooltip :label="reason || label" :hint="reason ? '' : hint">
     <button
-      v-bind="$attrs"
+      v-bind="disabled ? { ...$attrs, onClick: undefined } : $attrs"
       type="button"
       :aria-label="label"
+      :disabled="disabled && !keepsFocus"
+      :aria-disabled="disabled && keepsFocus ? true : undefined"
       class="inline-flex cursor-pointer items-center justify-center rounded-control tint-transition disabled:cursor-not-allowed disabled:opacity-40"
       :class="[VARIANT_CLASSES[variant], SIZE_CLASSES[size]]"
       @mousedown="releaseFocus"

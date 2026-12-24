@@ -262,6 +262,25 @@ function titleRowButtons(wrapper: ReturnType<typeof mount>) {
   return row.findAll('button:not([role="radio"])').map((button) => nameOf(button))
 }
 
+// The steps' two buttons in the zoom panel's title row, there only while the view has a step.
+const stepBackButton = (wrapper: ReturnType<typeof mount>) =>
+  wrapper.find('button[aria-label="Back"]')
+const stepForwardButton = (wrapper: ReturnType<typeof mount>) =>
+  wrapper.find('button[aria-label="Forward"]')
+// Which of the two are off, Back first. They stay focusable, so they are not `disabled`.
+const stepButtonsOff = (wrapper: ReturnType<typeof mount>) =>
+  [stepBackButton(wrapper), stepForwardButton(wrapper)].map(
+    (button) => button.attributes('aria-disabled') === 'true',
+  )
+
+// The range 10 s to 20 s, narrowed to 12 s to 18 s.
+async function mountPageWithNarrowedRange() {
+  const wrapper = await mountPageWithRange()
+  useSplitStore().narrowRange(12, 18)
+  await wrapper.vm.$nextTick()
+  return wrapper
+}
+
 // The player bar under the zoom panel's view.
 const playerBar = (wrapper: ReturnType<typeof mount>) =>
   wrapper.get('[role="group"][aria-label="Player"]')
@@ -862,6 +881,84 @@ describe('ReviewPage', () => {
 
       expect(viewOption(wrapper, 'Split').text()).toBe('Split')
       expect(exportButton(wrapper).text()).toBe('Export to folder…')
+    })
+  })
+
+  describe('the Back and Forward buttons', () => {
+    it('are not there in a view that was never zoomed', async () => {
+      const wrapper = await mountPageWithTrack(2)
+      expect(stepBackButton(wrapper).exists()).toBe(false)
+      expect(stepForwardButton(wrapper).exists()).toBe(false)
+
+      useSplitStore().setRange(10, 20)
+      await wrapper.vm.$nextTick()
+      expect(stepBackButton(wrapper).exists()).toBe(false)
+      expect(stepForwardButton(wrapper).exists()).toBe(false)
+    })
+
+    it('come first in the title row once the range is narrowed, told by their keys', async () => {
+      const wrapper = await mountPageWithNarrowedRange()
+
+      expect(titleRowButtons(wrapper)).toEqual(['Back', 'Forward', 'Add split'])
+      expect(await tooltipOf(stepBackButton(wrapper))).toBe('Back (Ctrl/Cmd+Z)')
+      expect(await tooltipOf(stepForwardButton(wrapper))).toBe('Forward (Ctrl/Cmd+Shift+Z)')
+    })
+
+    it('step the range back and forward, each off at its end', async () => {
+      const wrapper = await mountPageWithNarrowedRange()
+      const split = useSplitStore()
+      expect(stepButtonsOff(wrapper)).toEqual([false, true])
+
+      await stepBackButton(wrapper).trigger('click')
+      expect(split.range).toEqual({ startSeconds: 10, endSeconds: 20 })
+      expect(stepButtonsOff(wrapper)).toEqual([true, false])
+
+      await stepForwardButton(wrapper).trigger('click')
+      expect(split.range).toEqual({ startSeconds: 12, endSeconds: 18 })
+      expect(stepButtonsOff(wrapper)).toEqual([false, true])
+    })
+
+    it('step the Track view back to the whole track and forward again', async () => {
+      const wrapper = await mountPageWithTrack(2)
+      const split = useSplitStore()
+      const whole = split.trackWindow
+      split.setTrackWindow(30, 50)
+      await wrapper.vm.$nextTick()
+
+      await stepBackButton(wrapper).trigger('click')
+      expect(split.trackWindow).toEqual(whole)
+
+      await stepForwardButton(wrapper).trigger('click')
+      expect(split.trackWindow).toEqual({ startSeconds: 30, endSeconds: 50 })
+    })
+
+    it('follow the view on show, and are not in the Split view', async () => {
+      const wrapper = await mountPageWithNarrowedRange()
+
+      await viewOption(wrapper, 'Track').trigger('click')
+      expect(stepBackButton(wrapper).exists()).toBe(false)
+
+      await viewOption(wrapper, 'Split').trigger('click')
+      expect(stepBackButton(wrapper).exists()).toBe(false)
+
+      await viewOption(wrapper, 'Range').trigger('click')
+      expect(stepButtonsOff(wrapper)).toEqual([false, true])
+    })
+
+    // A focus lost to the page would turn the next Enter into "Add split".
+    it('keep the focus of a button that steps to its end, whose next press does nothing', async () => {
+      const wrapper = await mountPageWithNarrowedRange()
+      const split = useSplitStore()
+      const button = stepBackButton(wrapper).element as HTMLButtonElement
+      button.focus()
+
+      await clickElement(button)
+      await clickElement(button)
+
+      expect(button.disabled).toBe(false)
+      expect(document.activeElement).toBe(button)
+      expect(split.range).toEqual({ startSeconds: 10, endSeconds: 20 })
+      expect(split.canStepForward).toBe(true)
     })
   })
 
@@ -1892,6 +1989,20 @@ describe('ReviewPage', () => {
 
         pressKey('ArrowRight')
         await wrapper.vm.$nextTick()
+
+        expect(savedLine(wrapper).exists()).toBe(false)
+      })
+
+      it('goes at a press on Back, as at its key', async () => {
+        const wrapper = await mountPageWithTrack(2)
+        useSplitStore().setTrackWindow(30, 50)
+        await wrapper.vm.$nextTick()
+        await exportButtonOf(wrapper, 'Export track…').trigger('click')
+        await flushPromises()
+        await pressEnterInField()
+        expect(savedLine(wrapper).exists()).toBe(true)
+
+        await stepBackButton(wrapper).trigger('click')
 
         expect(savedLine(wrapper).exists()).toBe(false)
       })

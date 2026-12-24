@@ -142,14 +142,15 @@ describe('useStretchKeys', () => {
       expect(split.range).toEqual({ startSeconds: 15, endSeconds: 25 })
     })
 
-    it('are left alone when there is no step to take', () => {
+    it('are taken when there is no step to take, and change nothing', () => {
       const { act, split } = narrowedTwice()
 
-      expect(act(keyOf('Z', FORWARD))).toBe(false)
-      act(keyOf('z', BACK))
-      act(keyOf('z', BACK))
-      expect(act(keyOf('z', BACK))).toBe(false)
+      expect(act(keyOf('Z', FORWARD))).toBe(true)
+      expect(split.range).toEqual({ startSeconds: 15, endSeconds: 25 })
 
+      act(keyOf('z', BACK))
+      act(keyOf('z', BACK))
+      expect(act(keyOf('z', BACK))).toBe(true)
       expect(split.range).toEqual({ startSeconds: 10, endSeconds: 30 })
     })
 
@@ -158,20 +159,8 @@ describe('useStretchKeys', () => {
 
       act(keyOf('z', BACK))
       expect(act(keyOf('z', { ...BACK, repeat: true }))).toBe(true)
+
       expect(split.range).toEqual({ startSeconds: 12, endSeconds: 28 })
-
-      // The first press reaches the first range: its repeats are still not the browser's.
-      act(keyOf('z', BACK))
-      expect(act(keyOf('z', { ...BACK, repeat: true }))).toBe(true)
-    })
-
-    it('leave the repeats of a press that stepped nothing alone too', () => {
-      const { act } = narrowedTwice()
-      act(keyOf('z', BACK))
-      act(keyOf('z', BACK))
-      act(keyOf('z', BACK))
-
-      expect(act(keyOf('z', { ...BACK, repeat: true }))).toBe(false)
     })
 
     it('do nothing for Z without Ctrl or Cmd', () => {

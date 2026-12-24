@@ -15,30 +15,28 @@ first and then its own keys, and still registers its page keys and says `acted` 
 It answers true only for a key it used, so any other key is left to the view, or to the browser. A
 held Space is taken but ignored, so it does not start and stop the sound over and over, and a held
 step key takes one step.
+
+The step keys are taken even with no step to take. Left to Chrome, Ctrl/Cmd+Z would undo the last
+typing on the page: it would change a track name field the user has left and put the focus in it.
 */
 export function useStretchKeys() {
   const player = usePlayerStore()
   const split = useSplitStore()
-  // Whether the last press of a step key stepped, which its repeats go by.
-  let hasStepped = false
 
   function moveBy(direction: -1 | 1, isShifted: boolean) {
     const step = isShifted ? SHIFT_STEP_SECONDS : STEP_SECONDS
     player.seek(roundToMillisecond((player.playheadSeconds() ?? 0) + direction * step))
   }
 
-  /*
-  With no step to take the key is left to the browser. The repeats of a press that stepped are taken
-  even at the end of the steps: the browser's own undo would act on the last name typed.
-  */
-  function isStepTaken(direction: -1 | 1, isRepeat: boolean) {
-    if (!isRepeat) hasStepped = direction === -1 ? split.stepBack() : split.stepForward()
-    return hasStepped
-  }
-
   function isStretchKeyActedOn(event: KeyboardEvent) {
     const direction = stepKeyDirection(event)
-    if (direction !== null) return isStepTaken(direction, event.repeat)
+    if (direction !== null) {
+      if (!event.repeat) {
+        if (direction === -1) split.stepBack()
+        else split.stepForward()
+      }
+      return true
+    }
     switch (event.key) {
       case ' ': {
         if (!event.repeat) player.toggle()

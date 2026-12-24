@@ -4,15 +4,15 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A view that was never zoomed shows no Back or Forward button.
-- [ ] Once the view on show has a step, both buttons appear in the panel's title row, built from the kit.
-- [ ] Back is disabled at the first stretch and Forward at the last; each does what its key does.
-- [ ] The buttons follow the view on show: switching views shows that view's state, and the Split view shows none.
-- [ ] The buttons say Back and Forward, never Undo or Redo, and can be reached and pressed from the keyboard.
-- [ ] The shortcuts dialog lists the drag, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z under the Range view and under the Track view.
-- [ ] The Range view's spec, the Track view's spec and the shortcuts dialog's spec cover the above.
-- [ ] One headless check through the `playwright-cli` skill, on a file from `samples/`: a drag three levels deep in each view, both keys, both buttons, and Ctrl/Cmd+Z inside a track name field. No new e2e spec.
-- [ ] `CHANGELOG.md` has a line for the change, and the `finish-feature` skill's doc sync has run.
-- [ ] The Final tier passes: `pnpm verify`, `pnpm lint`, `pnpm knip`, `pnpm depcruise`.
+- [x] A view that was never zoomed shows no Back or Forward button.
+- [x] Once the view on show has a step, both buttons appear in the panel's title row, built from the kit.
+- [x] Back is disabled at the first stretch and Forward at the last; each does what its key does.
+- [x] The buttons follow the view on show: switching views shows that view's state, and the Split view shows none.
+- [x] The buttons say Back and Forward, never Undo or Redo, and can be reached and pressed from the keyboard.
+- [x] The shortcuts dialog lists the drag, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z under the Range view and under the Track view.
+- [x] The Range view's spec, the Track view's spec and the shortcuts dialog's spec cover the above.
+- [x] One headless check through the `playwright-cli` skill, on a file from `samples/`: a drag three levels deep in each view, both keys, both buttons, and Ctrl/Cmd+Z inside a track name field. No new e2e spec.
+- [x] `CHANGELOG.md` has a line for the change, and the `finish-feature` skill's doc sync has run.
+- [x] The Final tier passes: `pnpm verify`, `pnpm lint`, `pnpm knip`, `pnpm depcruise`.

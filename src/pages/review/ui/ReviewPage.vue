@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, watch } from 'vue'
 import {
+  ArrowLeft,
+  ArrowRight,
   BookmarkMinus,
   BookmarkPlus,
   Check,
@@ -178,6 +180,17 @@ function addSplit() {
   else split.addSplit()
 }
 
+// The same steps as Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z, which put the saved line away too.
+function stepBack() {
+  split.stepBack()
+  singleExport.dismissSaved()
+}
+
+function stepForward() {
+  split.stepForward()
+  singleExport.dismissSaved()
+}
+
 // The Track view's buttons, with the same effect as its keys.
 function addPendingSplit() {
   split.addPendingSplitAtMark()
@@ -314,6 +327,32 @@ const viewOptions = computed(() => [
 
     <UiPanel :title="title" headline :display="showsSplitTime" class="col-span-8">
       <template #actions>
+        <!-- The buttons' place is kept while the view has no steps, so a first drag never wraps the title
+        and moves the view under the pointer. -->
+        <div v-if="split.view !== 'split'" class="flex w-18 gap-2">
+          <UiIconButton
+            v-if="split.hasSteps"
+            size="sm"
+            label="Back"
+            hint="Ctrl/Cmd+Z"
+            keeps-focus
+            :disabled="!split.canStepBack"
+            @click="stepBack"
+          >
+            <ArrowLeft class="size-4 shrink-0" />
+          </UiIconButton>
+          <UiIconButton
+            v-if="split.hasSteps"
+            size="sm"
+            label="Forward"
+            hint="Ctrl/Cmd+Shift+Z"
+            keeps-focus
+            :disabled="!split.canStepForward"
+            @click="stepForward"
+          >
+            <ArrowRight class="size-4 shrink-0" />
+          </UiIconButton>
+        </div>
         <UiSegmentedControl v-model="view" label="Panel view" :options="viewOptions" />
         <UiIconButton
           v-if="split.view !== 'track'"

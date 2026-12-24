@@ -1059,15 +1059,17 @@ describe('TrackView', () => {
       expect(wrapper.emitted('acted')).toHaveLength(2)
     })
 
-    it('are left to the browser with no step to take', async () => {
-      const { wrapper } = setup()
+    // Chrome's own undo would put back the last name typed, in a field the user has left.
+    it('are the view’s with no step to take too, and change nothing', async () => {
+      const { split } = setup()
+      const whole = split.trackWindow
 
       const back = await pressStep()
       const forward = await pressStep({ shiftKey: true })
 
-      expect(back.defaultPrevented).toBe(false)
-      expect(forward.defaultPrevented).toBe(false)
-      expect(wrapper.emitted('acted')).toBeUndefined()
+      expect(back.defaultPrevented).toBe(true)
+      expect(forward.defaultPrevented).toBe(true)
+      expect(split.trackWindow).toEqual(whole)
     })
 
     // The band was drawn on the axis the step replaced, so letting go must not use it.

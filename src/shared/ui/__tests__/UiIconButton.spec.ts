@@ -9,6 +9,16 @@ function tooltipText() {
   return document.querySelector('[role="tooltip"]')?.textContent
 }
 
+// A button that keeps the focus while it is off.
+function mountKeepingFocus(onClick: () => void, isOff: boolean) {
+  return mount(UiIconButton, {
+    props: { label: 'Back', keepsFocus: true },
+    attrs: { onClick, disabled: isOff },
+    slots: { default: '<svg />' },
+    attachTo: document.body,
+  })
+}
+
 describe('UiIconButton', () => {
   it('is a plain button named by its label, since the icon has no text', () => {
     const wrapper = mount(UiIconButton, {
@@ -81,6 +91,31 @@ describe('UiIconButton', () => {
     })
 
     expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+  })
+
+  describe('off with keepsFocus', () => {
+    it('says it is off, keeps the focus and lets no click through', async () => {
+      const onClick = vi.fn()
+      const button = mountKeepingFocus(onClick, true).get('button')
+      button.element.focus()
+
+      button.element.click()
+
+      expect(button.attributes('aria-disabled')).toBe('true')
+      expect(button.attributes('disabled')).toBeUndefined()
+      expect(document.activeElement).toBe(button.element)
+      expect(onClick).not.toHaveBeenCalled()
+    })
+
+    it('is a plain button while it is on', () => {
+      const onClick = vi.fn()
+      const button = mountKeepingFocus(onClick, false).get('button')
+
+      button.element.click()
+
+      expect(button.attributes('aria-disabled')).toBeUndefined()
+      expect(onClick).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('sizes', () => {
