@@ -18,6 +18,10 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 
 ## [Unreleased]
 
+### Added
+
+- Right-click a split or a track, in the whole-file view or the track strip, for a menu that names it: select or delete the split; select the track, export it alone, leave it out or bring it back, or remove it. An item that cannot apply says why. On the track strip, Shift+F10 and the Menu key open it too. The line that says where a file was saved now shows in the Split view as well.
+
 ## [2.5.0] - 2026-12-24
 
 ### Added
@@ -26,7 +30,6 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 - In the Track view, drag across part of the track to zoom in: that part fills the panel and is what plays, and you can do it again, down to 1 s. The track stays selected, pending splits outside the part are kept, and the whole-file view outlines the part. A click still places the mark, now when you let go. Select the track again to see it whole.
 - In the Range and Track views, Ctrl/Cmd+Z steps back to what the view showed before your last drag, as far as the first range or the whole track, and Ctrl/Cmd+Shift+Z steps forward again. Each view keeps its own steps. In a name field, Ctrl/Cmd+Z still undoes your typing.
 - Once a Range or Track view is zoomed, a Back and a Forward button at the start of the zoom panel's controls do the same as those keys. The shortcuts dialog lists the drag and the keys.
-- Right-click a split or a track, in the whole-file view or the track strip, for a menu that names it: select or delete the split; select the track, export it alone, leave it out or bring it back, or remove it. An item that cannot apply says why. On the track strip, Shift+F10 and the Menu key open it too. The line that says where a file was saved now shows in the Split view as well.
 
 ### Changed
 
