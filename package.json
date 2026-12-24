@@ -57,7 +57,7 @@
     "eslint-plugin-unicorn": "77.0.0",
     "eslint-plugin-vue": "~10.11.0",
     "jiti": "^2.7.0",
-    "jscpd": "^5.4.3",
+    "jscpd": "^5.4.4",
     "jsdom": "^30.0.1",
     "knip": "^6.44.1",
     "npm-run-all2": "^9.0.3",
