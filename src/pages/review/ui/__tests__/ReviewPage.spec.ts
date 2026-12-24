@@ -140,10 +140,19 @@ function pressQuestionMark(target: Element | Document = document) {
   target.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }))
 }
 
+// Reka loads the tooltip's content with the first one shown, so it can come a moment later.
+function shownTooltipText() {
+  return vi.waitFor(() => {
+    const tooltip = document.querySelector('[role="tooltip"]')
+    expect(tooltip).not.toBeNull()
+    return tooltip?.textContent
+  })
+}
+
 // What the tooltip says once the button takes the keyboard.
 async function tooltipOf(button: { trigger: (event: string) => Promise<void> }) {
   await button.trigger('focus')
-  const text = document.querySelector('[role="tooltip"]')?.textContent
+  const text = await shownTooltipText()
   await button.trigger('blur')
   return text
 }
@@ -155,7 +164,7 @@ async function disabledTooltipOf(
 ) {
   button.element.dispatchEvent(new FocusEvent('focus'))
   await wrapper.vm.$nextTick()
-  const text = document.querySelector('[role="tooltip"]')?.textContent
+  const text = await shownTooltipText()
   button.element.dispatchEvent(new FocusEvent('blur'))
   await wrapper.vm.$nextTick()
   return text

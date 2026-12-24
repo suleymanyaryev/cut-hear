@@ -5,8 +5,13 @@ import UiIconButton from '../UiIconButton.vue'
 
 enableAutoUnmount(afterEach)
 
+// Reka loads the tooltip's content with the first one shown, so it can come a moment later.
 function tooltipText() {
-  return document.querySelector('[role="tooltip"]')?.textContent
+  return vi.waitFor(() => {
+    const tooltip = document.querySelector('[role="tooltip"]')
+    expect(tooltip).not.toBeNull()
+    return tooltip?.textContent
+  })
 }
 
 // A button that keeps the focus while it is off.
@@ -41,7 +46,7 @@ describe('UiIconButton', () => {
 
     await wrapper.get('button').trigger('focus')
 
-    expect(tooltipText()).toBe('Delete split 3')
+    expect(await tooltipText()).toBe('Delete split 3')
   })
 
   it('adds its key to the tooltip, and keeps its accessible name to the label alone', async () => {
@@ -53,7 +58,7 @@ describe('UiIconButton', () => {
 
     await wrapper.get('button').trigger('focus')
 
-    expect(tooltipText()).toBe('Add split (Enter)')
+    expect(await tooltipText()).toBe('Add split (Enter)')
     expect(wrapper.get('button').attributes('aria-label')).toBe('Add split')
   })
 
@@ -66,7 +71,7 @@ describe('UiIconButton', () => {
 
     await wrapper.get('button').trigger('focus')
 
-    expect(tooltipText()).toBe('Apply or delete pending splits first')
+    expect(await tooltipText()).toBe('Apply or delete pending splits first')
     expect(wrapper.get('button').attributes('aria-label')).toBe('Export track…')
   })
 
