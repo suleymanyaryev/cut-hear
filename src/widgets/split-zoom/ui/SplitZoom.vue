@@ -15,7 +15,7 @@ import {
 import { prepareCanvas } from '@/shared/lib/canvas/prepare-canvas.ts'
 import { useCanvasRedraw } from '@/shared/lib/canvas/use-canvas-redraw.ts'
 import { zoomTimeToX, zoomXToTime } from '@/shared/lib/canvas/zoom-axis.ts'
-import { usePageKeys } from '@/shared/lib/keyboard/use-page-keys.ts'
+import { stepKeyDirection, usePageKeys } from '@/shared/lib/keyboard/use-page-keys.ts'
 import { formatHundredths } from '@/shared/lib/time/format-hundredths.ts'
 import { roundToMillisecond } from '@/shared/lib/time/round-to-millisecond.ts'
 import { auditionEdgeRects } from '../lib/audition-edges.ts'
@@ -45,7 +45,8 @@ walk of `{` and `}`, which are the review page's keys. Space plays the clip acro
 pauses it, as the "Play across split" button does (ticket 14); a 1 px ink line always shows the
 audition's playhead, where the sound is while it plays and where it resumes otherwise, and a failure
 to play is said in a line at the bottom of the view. A held Space, `[` or `]` is ignored, so it does
-not start and stop the sound or step over and over.
+not start and stop the sound or step over and over. Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z are taken and do
+nothing: this view has no steps (GLOSSARY.md: Step), and nothing may happen out of sight.
 
 The playhead is moved by the keys `,` and `.` (back and forward 100 ms, with Shift 1 s, and again
 while held) and Home (back to the audition's start). `,` and `.` are matched by the physical key
@@ -176,6 +177,8 @@ function isSpaceKeyActedOn(event: KeyboardEvent) {
 
 // Whether the key was the view's: a key it leaves alone is the browser's, and is not reported.
 function isKeyActedOn(event: KeyboardEvent) {
+  // Left to Chrome, they would undo the last typing: in a track name field, whose focus leaves this view.
+  if (stepKeyDirection(event) !== null) return true
   const step = stepOfKey(event)
   if (step !== null) return isStepKeyActedOn(step)
   if (event.key === ' ') return isSpaceKeyActedOn(event)

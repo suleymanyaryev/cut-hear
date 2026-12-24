@@ -1,3 +1,5 @@
+import { stepKeyDirection } from '@/shared/lib/keyboard/use-page-keys.ts'
+
 /*
 `[` and `]` step to the previous and next track or split. They are matched by the physical key, to
 the right of P, not by the character it types: on a German or similar layout `[` and `]` need AltGr
@@ -7,11 +9,19 @@ never arrive.
 const STEP_BY_CODE: Record<string, -1 | 1> = { BracketLeft: -1, BracketRight: 1 }
 
 /*
+Which way a bracket key goes, or null for any other key. Some layouts have Z on one of the two
+(Bépo): there Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z step the view on show, and are never a bracket key.
+*/
+function bracketDirection(event: KeyboardEvent) {
+  return stepKeyDirection(event) === null ? (STEP_BY_CODE[event.code] ?? null) : null
+}
+
+/*
 The step the key asks for, -1 or 1, or null when it is not one: another key, or one with Shift,
 which is left free, or a repeat (the views' headers say why).
 */
 export function stepOfKey(event: KeyboardEvent): -1 | 1 | null {
-  return event.shiftKey || event.repeat ? null : (STEP_BY_CODE[event.code] ?? null)
+  return event.shiftKey || event.repeat ? null : bracketDirection(event)
 }
 
 /*
@@ -22,5 +32,5 @@ except one that types `?` there (Dvorak): `?` opens the shortcuts dialog, which 
 */
 export function confidenceStepOfKey(event: KeyboardEvent): -1 | 1 | null {
   const isOther = !event.shiftKey || event.repeat || event.key === '?'
-  return isOther ? null : (STEP_BY_CODE[event.code] ?? null)
+  return isOther ? null : bracketDirection(event)
 }

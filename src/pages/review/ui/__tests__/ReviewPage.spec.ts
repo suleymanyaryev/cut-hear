@@ -2997,6 +2997,10 @@ describe('ReviewPage', () => {
 
       pressKey('{', { code: 'BracketLeft', shiftKey: true })
       expect(split.selectedSplit?.id).toBe(first?.id)
+
+      // Ctrl/Cmd+Shift+Z where the layout has Z on the `}` key, as Bépo does.
+      pressKey('Z', { code: 'BracketRight', shiftKey: true, metaKey: true })
+      expect(split.selectedSplit?.id).toBe(first?.id)
       wrapper.unmount()
     })
 

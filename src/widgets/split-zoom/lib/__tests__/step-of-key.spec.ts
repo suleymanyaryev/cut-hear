@@ -27,6 +27,21 @@ describe('stepOfKey', () => {
   })
 })
 
+// Bépo types Z on the key a US layout has `]` on.
+describe('Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z on a layout with Z on a bracket key', () => {
+  it.each([{ metaKey: true }, { ctrlKey: true }])('are no bracket key, with %o', (modifier) => {
+    const back = press({ code: 'BracketRight', key: 'z', ...modifier })
+    const forward = press({ code: 'BracketRight', key: 'Z', shiftKey: true, ...modifier })
+
+    expect(stepOfKey(back)).toBeNull()
+    expect(confidenceStepOfKey(forward)).toBeNull()
+  })
+
+  it('leave Z alone on that key to step, as the character does not matter', () => {
+    expect(stepOfKey(press({ code: 'BracketRight', key: 'z' }))).toBe(1)
+  })
+})
+
 describe('confidenceStepOfKey', () => {
   it('steps back on { and forward on }, the two bracket keys with Shift', () => {
     expect(confidenceStepOfKey(press({ code: 'BracketLeft', key: '{', shiftKey: true }))).toBe(-1)

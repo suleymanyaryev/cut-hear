@@ -144,7 +144,8 @@ describe('SplitZoom', () => {
     setActivePinia(createPinia())
   })
 
-  it('leaves Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z alone, with steps in the other two views', () => {
+  // Chrome's own undo would put back the last name typed, in a field the user has left.
+  it('takes Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z and does nothing, with steps in the other two views', () => {
     const { split } = setup()
     split.selectTrack(split.tracks[1]!)
     split.setTrackWindow(30, 50)
@@ -155,9 +156,10 @@ describe('SplitZoom', () => {
     for (const init of [{ key: 'z' }, { key: 'Z', shiftKey: true }]) {
       const event = new KeyboardEvent('keydown', { ...init, metaKey: true, cancelable: true })
       document.dispatchEvent(event)
-      expect(event.defaultPrevented).toBe(false)
+      expect(event.defaultPrevented).toBe(true)
     }
 
+    expect(split.view).toBe('split')
     expect(split.range).toEqual({ startSeconds: 15, endSeconds: 25 })
     expect(split.trackWindow).toEqual({ startSeconds: 30, endSeconds: 50 })
   })
