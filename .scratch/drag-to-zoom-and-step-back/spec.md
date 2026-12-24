@@ -1,6 +1,6 @@
 # Drag to zoom in the Range and Track views, and step back
 
-Status: ready-for-agent
+Status: resolved
 
 GitHub issue 35. Vocabulary is in `GLOSSARY.md`; this spec adds **Track window** and **Step**, widens **Range** and changes **Track view** and **Selected track** (see Further Notes). It amends ADR 0002.
 
