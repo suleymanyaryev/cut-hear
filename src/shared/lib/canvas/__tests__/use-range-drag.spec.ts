@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
-import type { TimeRange } from '@/entities/split/lib/range-between.ts'
-import { useRangeDrag, type RangeDragSource } from '../use-range-drag.ts'
+import { useRangeDrag, type DraggedRange, type RangeDragSource } from '../use-range-drag.ts'
 
 // A canvas whose left edge is 100 px across the page.
 const LEFT = 100
@@ -28,7 +27,7 @@ A pointer at x is x / 10 seconds. The drag's range is what a 1 hour file would h
 10 min limit: from the earlier to the later time, or none under 1 s.
 */
 function dragOf(isAccepted = true) {
-  const rangeBetween = vi.fn((anchor: number, pointer: number): TimeRange | null =>
+  const rangeBetween = vi.fn((anchor: number, pointer: number): DraggedRange | null =>
     Math.abs(pointer - anchor) < 1
       ? null
       : { startSeconds: Math.min(anchor, pointer), endSeconds: Math.max(anchor, pointer) },

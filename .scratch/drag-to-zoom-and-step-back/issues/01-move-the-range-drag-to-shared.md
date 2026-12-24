@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The drag logic lives in the shared canvas library and the whole-file view imports it from there; no copy is left in the widget.
-- [ ] The band's drawing (10% ink fill, 1 px edges) is a shared function the whole-file view calls.
-- [ ] The drag's spec moves with it and passes unchanged in what it checks.
-- [ ] On the whole-file view: a press under 4 px is still a click, a drag still makes a range from 1 s to 10 min, and a refused drag still counts as a click.
-- [ ] The layer and slice import rules pass (`pnpm lint`), and `pnpm knip` reports nothing left behind.
-- [ ] The code layout list in `AGENTS.md` still describes the shared canvas library correctly.
+- [x] The drag logic lives in the shared canvas library and the whole-file view imports it from there; no copy is left in the widget.
+- [x] The band's drawing (10% ink fill, 1 px edges) is a shared function the whole-file view calls.
+- [x] The drag's spec moves with it and passes unchanged in what it checks.
+- [x] On the whole-file view: a press under 4 px is still a click, a drag still makes a range from 1 s to 10 min, and a refused drag still counts as a click.
+- [x] The layer and slice import rules pass (`pnpm lint`), and `pnpm knip` reports nothing left behind.
+- [x] The code layout list in `AGENTS.md` still describes the shared canvas library correctly.
