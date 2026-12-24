@@ -82,6 +82,14 @@ _Avoid_: Change, modification, revision
 
 ### Views and playing
 
+**Whole-file view**:
+The waveform of the whole source file, with every split on it.
+_Avoid_: Overview, minimap, timeline
+
+**Track strip**:
+The tracks in a row, each a block as wide as its share of the source file.
+_Avoid_: Track bar
+
 **Zoom window**:
 The stretch of the source file around a centre time that the Split view shows, outlined on the whole-file view.
 _Avoid_: Viewport, zoom range, visible range

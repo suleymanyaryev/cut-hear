@@ -10,6 +10,16 @@ vi.stubGlobal(
   },
 )
 
+// jsdom has no IntersectionObserver, and a Reka menu watches with it an element that has a size.
+vi.stubGlobal(
+  'IntersectionObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+)
+
 // jsdom draws nothing and logs "not implemented" for a canvas context; canvases are not tested,
 // and drawing code returns early without a context. Node-environment specs have no DOM at all.
 if ('HTMLCanvasElement' in globalThis) HTMLCanvasElement.prototype.getContext = () => null

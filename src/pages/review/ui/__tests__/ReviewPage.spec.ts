@@ -10,6 +10,7 @@ import { useShortcutsDialogStore } from '@/widgets/shortcuts-dialog/model/shortc
 import { trackExtent } from '@/entities/split/lib/track-extent.ts'
 import { usePlayerStore } from '@/widgets/split-zoom/model/player.ts'
 import { FakeFolder } from '@/widgets/track-strip/model/__tests__/fake-folder.ts'
+import { useExportLockStore } from '@/widgets/track-strip/model/export-lock.ts'
 import { useExportSingleStore } from '@/widgets/track-strip/model/export-single.ts'
 import { useExportTracksStore } from '@/widgets/track-strip/model/export-tracks.ts'
 import ReviewPage from '../ReviewPage.vue'
@@ -262,6 +263,31 @@ async function typeName(text: string) {
 
 async function pressEnterInField() {
   nameField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  await flushPromises()
+}
+
+/*
+A right-click on the whole-file view at 40 s, which is in track 2 (21 s to 71.5 s): the canvas is
+measured 1000 px wide for the 100 s file, from the page's left edge.
+*/
+async function rightClickTrack2(wrapper: ReturnType<typeof mount>) {
+  const waveform = wrapper.get('[aria-label="Waveform of the whole file"]')
+  vi.spyOn(waveform.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1000, 120))
+  await waveform.trigger('contextmenu', { clientX: 400, clientY: 60 })
+  await flushPromises()
+}
+
+// The menu renders into document.body, outside the wrapper.
+function exportItem() {
+  const item = [...document.querySelectorAll('[role="menuitem"]')].find((candidate) =>
+    candidate.textContent.includes('Export track…'),
+  )
+  if (!item) throw new Error('no Export track… item')
+  return item
+}
+
+async function chooseExport() {
+  exportItem().dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await flushPromises()
 }
 
@@ -2148,6 +2174,59 @@ describe('ReviewPage', () => {
         expect(folder.files.has('Chorus clip.m4a')).toBe(true)
         expect(savedLine(wrapper).text()).toBe('Saved Chorus clip.m4a in Music')
         expect(useSplitStore().editCount).toBe(0)
+      })
+    })
+
+    describe('from the whole-file view’s right-click menu', () => {
+      it('opens the name dialog for the track under the pointer, and keeps the view and the selection', async () => {
+        const wrapper = await mountPageOnSplit()
+        const split = useSplitStore()
+        await rightClickTrack2(wrapper)
+
+        await chooseExport()
+
+        expect(dialog()?.textContent).toContain('Export track')
+        expect(nameField().value).toBe('Evening Set-02')
+        expect(split.view).toBe('split')
+        expect(split.selectedSplit?.seconds).toBe(21)
+        expect(split.selectedTrack).toBeNull()
+      })
+
+      it('says where the file went in the Split view too', async () => {
+        const wrapper = await mountPageOnSplit()
+        await rightClickTrack2(wrapper)
+        await chooseExport()
+
+        await pressEnterInField()
+
+        expect(useSplitStore().view).toBe('split')
+        expect(folder.files.has('Evening Set-02.m4a')).toBe(true)
+        expect(savedLine(wrapper).text()).toBe('Saved Evening Set-02.m4a in Music')
+      })
+
+      it('takes the Split view’s saved line away at the next press in the view', async () => {
+        const wrapper = await mountPageOnSplit()
+        await rightClickTrack2(wrapper)
+        await chooseExport()
+        await pressEnterInField()
+        expect(savedLine(wrapper).exists()).toBe(true)
+
+        // The view's frame handles the press, and asks for pointer capture, which jsdom lacks.
+        const frame = wrapper.get('[aria-label="Playhead in the audition"]').element.parentElement!
+        frame.setPointerCapture = () => {}
+        frame.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+        await wrapper.vm.$nextTick()
+
+        expect(savedLine(wrapper).exists()).toBe(false)
+      })
+
+      it('has Export track… off, with the reason, while an export holds the lock', async () => {
+        const wrapper = await mountPageOnSplit()
+        useExportLockStore().take('full')
+        await rightClickTrack2(wrapper)
+
+        expect(exportItem().getAttribute('aria-disabled')).toBe('true')
+        expect(exportItem().textContent).toContain('An export is running')
       })
     })
 

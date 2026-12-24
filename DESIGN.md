@@ -276,13 +276,13 @@ Every token has a dark value (`*-dark` in the frontmatter) except `mark`.
 
 ### Named Rules
 
-**The Rust Rule.** Rust marks a split, the silence threshold, a destructive action or an invalid value, and nothing else: not hover, not selection, not links, not emphasis, not a progress fill. The logo's cut line and wordmark bar are rust because they are the split. A split item in the track strip is a split, so it takes rust when it is hovered, focused or selected.
+**The Rust Rule.** Rust marks a split, the silence threshold, a destructive action or an invalid value, and nothing else: not hover, not selection, not links, not emphasis, not a progress fill. The logo's cut line and wordmark bar are rust because they are the split. The track strip's split item is a split, so its states are rust.
 
 **The Slate Fill Rule.** Only a pressable thing is a slate fill. Panels, tooltips, sliders and progress are never slate.
 
 **The Silence Rule.** A gap is one sea-mist field in every view, never a grey, never a second colour.
 
-**The Graphite Rule.** Audio is drawn in graphite. A waveform or curve is never coloured, never blue, never rust. A track block is slate, as the one block-shaped thing.
+**The Graphite Rule.** Audio is drawn in graphite. A waveform or curve is never coloured. A track block is slate, as the one block-shaped thing.
 
 ## Typography
 
@@ -322,7 +322,7 @@ Flat in both themes. Depth is two layers, the ground and the surface on it, spli
 
 ## Shapes
 
-Controls (buttons, fields, the file chip, the track strip and its blocks) have `control` corners, 3px; panels and dialogs `panel` corners, 4px; `full` is for what is round by nature: the slider, progress bars, and split chips. Borders are 1px: hairline for panels and rows, control edge for controls, rust for danger and invalid. Canvas outlines are 1.5px ink with square corners.
+Controls (buttons, fields, the file chip, the track strip and its blocks) have `control` corners, 3px; panels and dialogs `panel` corners, 4px; `full` for the slider, progress bars and split chips. Borders are 1px: hairline for panels and rows, control edge for controls, rust for danger and invalid. Canvas outlines are 1.5px ink with square corners.
 
 ### Named Rules
 
@@ -340,11 +340,11 @@ Every kit component lives in `src/shared/ui/` as `Ui<Name>.vue`: a Reka UI 2 pri
 - Pressed is one step further: `ink` on a slate fill, a full land on a plain control; danger stays filled rust.
 - A slider thumb shows the grab cursor at rest, grows on hover and shows the grabbing cursor while pressed.
 - Focus is the ring and never changes the fill.
-- Disabled is 40% opacity and `cursor-not-allowed`, with no hover or pressed response (those utilities are gated by `enabled:`).
+- Disabled is 40% opacity and `cursor-not-allowed`, with no hover or pressed response.
 
 **Motion.** `tint-transition` (colour, background and border, 120 ms ease-out, none under `prefers-reduced-motion`) on controls, table rows and the strip's blocks and split items. The focus ring appears at once. Nothing else animates.
 
-**Icons.** `lucide-vue-next`, 16 px, stroke 2, round caps and joins, `currentColor`; Play, Pause and Square are filled. The set: Play, Pause, Square (stop), SkipBack (back to the start), ArrowLeft and ArrowRight (Back, Forward), Plus (add split), Trash2 (delete split, in the title row and a track's row), Merge (remove track), X (dismiss), Volume2 and VolumeX (mute, unmute), Download (export to folder), FileDown (single export), BookmarkPlus, Check and BookmarkMinus (add, apply, delete a pending split; Check is also the tick of a checkbox and of a menu's chosen item), CircleQuestionMark (shortcuts), Monitor, Sun and Moon (the theme), Ellipsis (a menu), ChevronDown and ChevronUp (unfold, fold), ScanSearch (find duplicates), Eraser (clear all splits). Two actions that could be confused never share an icon. Unicode glyphs are never icons; the middle dot and the minus sign are text.
+**Icons.** `lucide-vue-next`, 16 px, stroke 2, round caps and joins, `currentColor`; Play, Pause and Square are filled. The set: Play, Pause, Square (stop), SkipBack (back to the start), ArrowLeft and ArrowRight (Back, Forward), Plus (add split), Trash2 (delete split), Merge (remove track), Crosshair (select a split or track), CircleSlash and Undo2 (leave out, bring back), X (dismiss), Volume2 and VolumeX (mute, unmute), Download (export to folder), FileDown (single export), BookmarkPlus, Check and BookmarkMinus (add, apply, delete a pending split; Check also ticks a checkbox and a menu's choice), CircleQuestionMark (shortcuts), Monitor, Sun and Moon (the theme), Ellipsis (a menu), ChevronDown and ChevronUp (unfold, fold), ScanSearch (find duplicates), Eraser (clear all splits). Two actions that could be confused never share an icon. Unicode glyphs are never icons; the middle dot and the minus sign are text.
 
 ### Buttons
 
@@ -364,18 +364,20 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 
 - `label` is required: it is the accessible name and the tooltip.
 - `hint` names the key, which the tooltip says after the label ("Add split (Enter)").
-- `reason` says why the button is off ("Apply or delete pending splits first"), and while set the tooltip says it instead.
+- `reason` says why the button is off, and while set the tooltip says it instead.
 - `keepsFocus`: a button its own press can turn off is `aria-disabled`, so it keeps the focus.
 - A caller's `class` and listeners go to the button, not to the tooltip around it.
 
 ### Menu
 
-`UiMenu`: a short list of actions behind an icon button (`label`, `size`, `variant`). `surface`, an `edge` border, `panel` corners, 4px padding, 4px under the button and aligned to its end.
+`UiMenu`: a short list of actions behind an icon button (`label`, `size`, `variant`), 4px under the button and aligned to its end. `UiContextMenu`: the same list at the pointer, for the element it wraps; modal, so a press outside only closes it. Both: `surface`, an `edge` border, `panel` corners, 4px padding.
 
+- **Label row** (context menu): 32px, `muted` Caption Strong, naming the target.
 - An item is 32px tall, Label text with an optional icon 8px before it, `control` corners; highlighted, the 40% land tint.
 - **Danger:** rust text, filled rust with `on-split` text when highlighted.
 - **Separator:** a 1px `hairline` rule between groups.
-- A disabled item is 40% and is skipped by the arrow keys. Choosing an item closes the menu.
+- A disabled item is skipped by the arrow keys.
+- **Reason:** a disabled item with a `reason` is taller: the reason is a second line, `muted` Caption, not faded.
 - **Choice:** a checked item ends in a Check.
 
 ### Checkbox
@@ -487,8 +489,8 @@ The whole-file waveform, the loudness curve, the contrast lane and the zoom pane
 **Whole-file view**
 
 - 120px tall: a 22px split-number band over a 98px wave area. Lands and split lines cover the wave area only.
-- Each split's number is centred on its line in the band, in `split`; the selected one sits in a filled rust circle 20px across, in `on-split`.
-- **Zoom window:** in the Split view only, the stretch it shows, outlined in 1.5px `ink` over the wave area, matching the Split view's frame. The Track view outlines the track window the same way.
+- Each split's number is centred on its line in the band, in `split`; the selected one is the split chip.
+- **Zoom window:** in the Split view only, the stretch it shows, outlined in 1.5px `ink` over the wave area. The Track view outlines the track window the same way.
 - **Range overlay:** `ink` at 10% alpha over the wave area with 1px `ink` edges, over the lands and under the split lines, in all three zoom panel views.
 
 **Loudness curve and contrast lane**
@@ -501,7 +503,7 @@ The whole-file waveform, the loudness curve, the contrast lane and the zoom pane
 **Zoom panel views (Split, Track and Range)**
 
 - **Frame:** a 320px canvas framed in 1.5px `ink`, the bars inside it, the waveform in the top half and the spectrogram strip, as tall, under a 1.5px `ink` line.
-- **Split view:** the gap is one `land` band with a flat 1px `wave` run-out line at its centre (near-silence, not nothing), and flat `ground` before 0 s and past the file's end. The split is a 3px `split` line with a 14 × 10px handle at its top. The audition's edges are `ink` brackets, never a tint: at each edge a 2px stem, 16px long, down from the top and up from the bottom, each ending in an 8px foot pointing inward; over the ground, under the split lines.
+- **Split view:** the gap is one `land` band with a flat 1px `wave` run-out line at its centre, and flat `ground` before 0 s and past the file's end. The split is a 3px `split` line with a 14 × 10px handle at its top. The audition's edges are `ink` brackets, never a tint: at each edge a 2px stem, 16px long, down from the top and up from the bottom, each ending in an 8px foot pointing inward; over the ground, under the split lines.
 - **Track and Range views:** the stretch fills the canvas, bars on the same pitch, lands over them, split lines full height; a whole track's end splits are on its edges. No run-out line. A drag draws the range overlay, full height.
 - **Mark:** a dashed 1px `ink` line, full height, on a whole pixel, under the playhead; never rust.
 - **Pending split:** a solid 2px `ink` line, full height, with an 8px `ink` diamond at the top and bottom edge; selected, 4px with 12px diamonds. Over the split lines, under the mark. Never rust, and no split line, mark or playhead has diamonds.

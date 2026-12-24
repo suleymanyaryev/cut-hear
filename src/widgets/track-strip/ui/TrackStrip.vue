@@ -3,10 +3,14 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 
 import { matchWords } from '@/entities/split/lib/match-words.ts'
 import { useSplitStore, type Track } from '@/entities/split/model/split.ts'
+import { splitMenu, trackMenu, type ContextMenu } from '@/entities/split/ui/context-menu-entries.ts'
 import { releaseFocus } from '@/shared/lib/keyboard/release-focus.ts'
 import { formatDuration } from '@/shared/lib/time/format-duration.ts'
 import { formatHundredths } from '@/shared/lib/time/format-hundredths.ts'
+import UiContextMenu from '@/shared/ui/UiContextMenu.vue'
 import { layoutTrackBlocks, SPLIT_ITEM_PX } from '../lib/layout-track-blocks.ts'
+import { useExportLockStore } from '../model/export-lock.ts'
+import { useExportSingleStore } from '../model/export-single.ts'
 
 /*
 The tracks as proportional blocks on a 28 px land ground, one per track, with their label, and a
@@ -25,8 +29,51 @@ the zoom view centred on it. It is the land between the blocks at rest, and rust
 split, when it is hovered, focused or selected; focus also draws the ink ring, so a focused item
 never reads as a selected one. A mouse press on either takes no focus, so the next key goes to the
 view on show (src/shared/lib/keyboard/use-page-keys.ts); Tab still reaches them.
+
+A right-click on a split item or a block opens its menu, and so do Shift+F10 and the Menu key on a
+focused one: the browser sends all three as one `contextmenu` event.
 */
+// The menu around the list has no element of its own, so the caller's class is handed to the list.
+defineOptions({ inheritAttrs: false })
+
 const split = useSplitStore()
+const singleExport = useExportSingleStore()
+const exportLock = useExportLockStore()
+
+/*
+What the open menu is about. Only ids are remembered, not the split or the track itself: the store
+makes new track objects on every change, and the menu must show the track as it is now.
+*/
+type MenuTarget =
+  | { kind: 'split'; id: number }
+  // A track is known by the split where it starts: null for the first track.
+  | { kind: 'track'; startSplitId: number | null }
+const menuTarget = ref<MenuTarget | null>(null)
+
+const NO_MENU: ContextMenu = { label: '', items: [] }
+
+// A computed, so an item's disabled state follows the store while the menu is open.
+const menu = computed(() => {
+  const target = menuTarget.value
+  if (target?.kind === 'split') {
+    const found = split.splits.find((point) => point.id === target.id)
+    if (found !== undefined) return splitMenu(found)
+  }
+  if (target?.kind === 'track') {
+    const found = split.tracks.find(
+      (track) => (track.startSplit?.id ?? null) === target.startSplitId,
+    )
+    if (found !== undefined) {
+      return trackMenu(found, {
+        exportTrack: (track) => {
+          singleExport.openTrack(track)
+        },
+        isExporting: exportLock.isHeld,
+      })
+    }
+  }
+  return NO_MENU
+})
 
 const strip = useTemplateRef<HTMLElement>('strip')
 const stripWidth = ref(0)
@@ -85,55 +132,72 @@ const blocks = computed(() => {
 </script>
 
 <template>
-  <ol ref="strip" aria-label="Tracks" class="flex h-7 rounded-control bg-land">
-    <template v-for="block in blocks" :key="block.track.number">
-      <li
-        v-if="block.splitItem !== null"
-        class="flex-none"
-        :style="{ width: `${SPLIT_ITEM_PX}px` }"
-      >
-        <button
-          type="button"
-          :aria-label="block.splitItem.label"
-          :title="block.splitItem.label"
-          :aria-current="block.splitItem.isSelected ? 'true' : undefined"
-          class="relative block size-full cursor-pointer rounded-control tint-transition after:absolute after:inset-y-0 after:left-[3px] after:w-0.5 after:bg-split hover:bg-split focus-visible:z-10 focus-visible:bg-split focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
-          :class="block.splitItem.isSelected ? 'bg-split' : ''"
-          @mousedown="releaseFocus"
-          @click="split.selectSplit(block.splitItem.id)"
-        />
-      </li>
-      <li
-        :title="block.description"
-        :aria-current="split.isTrackSelected(block.track) ? 'true' : undefined"
-        class="min-w-0 flex-none rounded-control border-2 tint-transition"
-        :class="[
-          block.showName ? 'px-1' : '',
-          block.track.isLeftOut
-            ? 'border-dashed bg-transparent text-ink'
-            : 'bg-track text-on-track',
-          blockBorder(block.track),
-        ]"
-        :style="{ width: `${block.widthPx}px` }"
-      >
-        <!-- The ring is inside the block, in on-track: outside it would sit on the land, and the
+  <UiContextMenu :label="menu.label" :items="menu.items">
+    <!--
+    Each item remembers itself as the menu's target, and the event then bubbles up to the list,
+    where the menu opens. A right-click that hits no item (the list itself) opens nothing.
+    -->
+    <ol
+      ref="strip"
+      aria-label="Tracks"
+      class="flex h-7 rounded-control bg-land"
+      v-bind="$attrs"
+      @contextmenu.self.prevent
+    >
+      <template v-for="block in blocks" :key="block.track.number">
+        <li
+          v-if="block.splitItem !== null"
+          class="flex-none"
+          :style="{ width: `${SPLIT_ITEM_PX}px` }"
+          @contextmenu="menuTarget = { kind: 'split', id: block.splitItem.id }"
+        >
+          <button
+            type="button"
+            :aria-label="block.splitItem.label"
+            :title="block.splitItem.label"
+            :aria-current="block.splitItem.isSelected ? 'true' : undefined"
+            class="relative block size-full cursor-pointer rounded-control tint-transition after:absolute after:inset-y-0 after:left-[3px] after:w-0.5 after:bg-split hover:bg-split focus-visible:z-10 focus-visible:bg-split focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
+            :class="block.splitItem.isSelected ? 'bg-split' : ''"
+            @mousedown="releaseFocus"
+            @click="split.selectSplit(block.splitItem.id)"
+          />
+        </li>
+        <li
+          :title="block.description"
+          :aria-current="split.isTrackSelected(block.track) ? 'true' : undefined"
+          class="min-w-0 flex-none rounded-control border-2 tint-transition"
+          :class="[
+            block.showName ? 'px-1' : '',
+            block.track.isLeftOut
+              ? 'border-dashed bg-transparent text-ink'
+              : 'bg-track text-on-track',
+            blockBorder(block.track),
+          ]"
+          :style="{ width: `${block.widthPx}px` }"
+          @contextmenu="
+            menuTarget = { kind: 'track', startSplitId: block.track.startSplit?.id ?? null }
+          "
+        >
+          <!-- The handler is on the item, not the button: the 2 px border is the item's, and a
+        right-click on it counts as the block. The ring is inside the block, in on-track: outside it would sit on the land, and the
       on-track colour has no contrast there. The name is the button's, as a block too narrow for
       text is still one to click. -->
-        <button
-          type="button"
-          :aria-label="block.description"
-          class="flex size-full min-w-0 cursor-pointer items-center text-left focus-visible:outline-2 focus-visible:-outline-offset-4"
-          :class="
-            block.track.isLeftOut ? 'focus-visible:outline-ink' : 'focus-visible:outline-on-track'
-          "
-          @mousedown="releaseFocus"
-          @click="split.selectTrack(block.track)"
-        >
-          <span v-if="block.showName" class="truncate text-sm font-semibold">{{
-            block.label
-          }}</span>
-        </button>
-      </li>
-    </template>
-  </ol>
+          <button
+            type="button"
+            :aria-label="block.description"
+            class="flex size-full min-w-0 cursor-pointer items-center text-left focus-visible:outline-2 focus-visible:-outline-offset-4"
+            :class="
+              block.track.isLeftOut ? 'focus-visible:outline-ink' : 'focus-visible:outline-on-track'
+            "
+            @mousedown="releaseFocus"
+            @click="split.selectTrack(block.track)"
+          >
+            <span v-if="block.showName" class="truncate text-sm font-semibold">{{
+              block.label
+            }}</span>
+          </button>
+        </li>
+      </template>
+    </ol>
+  </UiContextMenu>
 </template>
