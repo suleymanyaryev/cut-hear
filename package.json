@@ -59,7 +59,7 @@
     "jiti": "^2.7.0",
     "jscpd": "^5.4.4",
     "jsdom": "^30.0.1",
-    "knip": "^6.44.1",
+    "knip": "^6.56.2",
     "npm-run-all2": "^9.1.0",
     "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
