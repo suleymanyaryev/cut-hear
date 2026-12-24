@@ -18,6 +18,10 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 
 ## [Unreleased]
 
+### Changed
+
+- In the Split view, Left / Right now move the playhead, as they do in the Track view and the Range view, and `,` / `.` move the selected split. The steps are the same as before: 100 ms for the playhead (Shift: 1 s) and 10 ms for the split (Shift: 100 ms).
+
 ## [2.4.0] - 2026-12-18
 
 ### Changed
