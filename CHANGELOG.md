@@ -18,6 +18,8 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-24
+
 ### Added
 
 - In the Range view, drag across part of the range to look closer: that part becomes the range and fills the panel, and you can do it again, down to 1 s. A click still places the mark, now when you let go. Escape cancels a drag.
@@ -225,7 +227,8 @@ The first release: milestones 0 to 7.
 - A question before a setting change ("Replace your edits?") or "New file" ("Discard your edits?") throws edits away.
 - "Export to folder…": every track written by stream copy, without re-encoding, into a new subfolder named after the source file (`name (2)/` the second time). Files are named `01.m4a` or `01 Name.m4a` and tagged with title, track number and album. Cancel keeps the tracks already written.
 
-[unreleased]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.4.0...HEAD
+[unreleased]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.2.1...v2.3.0
 [2.2.1]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.2.0...v2.2.1
