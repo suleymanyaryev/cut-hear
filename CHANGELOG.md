@@ -18,6 +18,8 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-24
+
 ### Added
 
 - Right-click a split or a track, in the whole-file view or the track strip, for a menu that names it: select or delete the split; select the track, export it alone, leave it out or bring it back, or remove it. An item that cannot apply says why. On the track strip, Shift+F10 and the Menu key open it too. The line that says where a file was saved now shows in the Split view as well.
@@ -231,7 +233,8 @@ The first release: milestones 0 to 7.
 - A question before a setting change ("Replace your edits?") or "New file" ("Discard your edits?") throws edits away.
 - "Export to folder…": every track written by stream copy, without re-encoding, into a new subfolder named after the source file (`name (2)/` the second time). Files are named `01.m4a` or `01 Name.m4a` and tagged with title, track number and album. Cancel keeps the tracks already written.
 
-[unreleased]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.5.0...HEAD
+[unreleased]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/suleymanyaryev/audio-splitter/compare/v2.2.1...v2.3.0
