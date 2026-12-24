@@ -57,7 +57,7 @@ A stretch of the source file between two neighbouring splits, or between a split
 _Avoid_: Segment, part, chunk, song
 
 **Selected track**:
-The one track the user is reviewing, heard end to end, in place of a selected split.
+The one track the user is reviewing in the Track view, in place of a selected split.
 _Avoid_: Track range, current track, active track
 
 **Track name**:
@@ -91,16 +91,24 @@ The zoom panel's view of the zoom window around the selected split, where the sp
 _Avoid_: Zoom view
 
 **Track view**:
-The zoom panel's view of the selected track, stretched across the panel, where pending splits are placed.
+The zoom panel's view of the track window, stretched across the panel, where pending splits are placed.
 _Avoid_: Track panel, track range view
 
+**Track window**:
+The stretch of the selected track that the Track view shows and plays, outlined on the whole-file view: the whole track, until the user drags across a part of it to zoom in.
+_Avoid_: Part on show, track zoom, sub-range, visible range
+
 **Range**:
-A stretch of the source file that the user drags out on the whole-file view to listen to.
-_Avoid_: Selection, section, region
+A stretch of the source file that the user drags out on the whole-file view, or narrows by dragging across a part of it in the Range view, to listen to. There is only ever one.
+_Avoid_: Selection, section, region, range window
 
 **Range view**:
 The zoom panel's view of the range, stretched across the panel with its gaps and splits.
 _Avoid_: Range panel, overview
+
+**Step**:
+One stretch the Range view or the Track view showed, kept so the user can step back to it and forward again. Each of the two views keeps its own steps; a step is no edit.
+_Avoid_: Level, zoom step, undo, redo, history entry
 
 **Mark**:
 The dashed spot the user clicks in the stretch on show: in the Range view where a split goes, in the Track view where a pending split goes.
