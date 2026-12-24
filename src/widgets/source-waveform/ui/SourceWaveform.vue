@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import { useSourceFileStore } from '@/entities/source-file/model/source-file.ts'
 import { rangeBetween } from '@/entities/split/lib/range-between.ts'
-import { useSplitStore } from '@/entities/split/model/split.ts'
+import { useSplitStore, type Track } from '@/entities/split/model/split.ts'
+import { splitMenu, trackMenu, type ContextMenu } from '@/entities/split/ui/context-menu-entries.ts'
 import { mergePeaks } from '@/shared/lib/audio/merge-peaks.ts'
 import { CANVAS_FONT } from '@/shared/lib/canvas/canvas-text.ts'
 import { drawConfidenceMarks } from '@/shared/lib/canvas/draw-confidence-marks.ts'
@@ -16,8 +17,20 @@ import { prepareCanvas } from '@/shared/lib/canvas/prepare-canvas.ts'
 import { timeToX, xToTime } from '@/shared/lib/canvas/time-axis.ts'
 import { useCanvasRedraw } from '@/shared/lib/canvas/use-canvas-redraw.ts'
 import { useRangeDrag } from '@/shared/lib/canvas/use-range-drag.ts'
+import UiContextMenu from '@/shared/ui/UiContextMenu.vue'
 import { CHIP_DIAMETER, placeSplitNumbers } from '../lib/place-split-numbers.ts'
+import { trackIndexAt } from '../lib/track-index-at.ts'
 import { shownOutline } from '../lib/zoom-outline.ts'
+
+const props = defineProps<{
+  // Whether an export holds the lock, from the page: the export belongs to another widget.
+  isExporting: boolean
+}>()
+
+const emit = defineEmits<{
+  // The menu's Export track… was chosen for this track; the page opens the single export.
+  exportTrack: [track: Track]
+}>()
 
 // DESIGN.md: a 22 px band above the waveform carries the split numbers.
 const NUMBER_BAND_HEIGHT = 22
@@ -125,14 +138,10 @@ anywhere else moves the window there with nothing selected, which is how a gap t
 found. `x` is the press's place on the canvas, in its pixels.
 */
 function onClick(x: number) {
-  const element = canvas.value
-  const duration = sourceFile.durationSeconds
-  if (!element || duration === null) return
-  const { width } = element.getBoundingClientRect()
-  const lineXs = split.splits.map((point) => timeToX(point.seconds, duration, width))
-  const hit = hitTestSplit(x, lineXs)
-  const hitSplit = hit === null ? undefined : split.splits[hit]
-  if (hitSplit === undefined) split.moveZoomTo(xToTime(x, duration, width))
+  if (sourceFile.durationSeconds === null) return
+  const { duration, width } = canvasAxis()
+  const hitSplit = splitNear(x)
+  if (hitSplit === null) split.moveZoomTo(xToTime(x, duration, width))
   else split.selectSplit(hitSplit.id)
 }
 
@@ -142,16 +151,89 @@ function canvasAxis() {
   return { duration, width: canvas.value?.getBoundingClientRect().width ?? 0 }
 }
 
-const { liveRange, onPointerDown, onPointerMove, onPointerUp, onPointerCancel } = useRangeDrag({
-  timeAt: (x) => {
-    const { duration, width } = canvasAxis()
-    return xToTime(x, duration, width)
-  },
-  rangeBetween: (anchorSeconds, pointerSeconds) =>
-    rangeBetween(anchorSeconds, pointerSeconds, canvasAxis().duration),
-  commit: (anchorSeconds, pointerSeconds) => split.setRange(anchorSeconds, pointerSeconds),
-  click: onClick,
+// The split whose line is within reach of `x`, for the left click and the right-click alike.
+function splitNear(x: number) {
+  const { duration, width } = canvasAxis()
+  const lineXs = split.splits.map((point) => timeToX(point.seconds, duration, width))
+  const hit = hitTestSplit(x, lineXs)
+  return hit === null ? null : (split.splits[hit] ?? null)
+}
+
+const { liveRange, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, cancelPress } =
+  useRangeDrag({
+    timeAt: (x) => {
+      const { duration, width } = canvasAxis()
+      return xToTime(x, duration, width)
+    },
+    rangeBetween: (anchorSeconds, pointerSeconds) =>
+      rangeBetween(anchorSeconds, pointerSeconds, canvasAxis().duration),
+    commit: (anchorSeconds, pointerSeconds) => split.setRange(anchorSeconds, pointerSeconds),
+    click: onClick,
+  })
+
+/*
+What the open menu is about. Only ids are remembered, not the split or the track itself: the store
+makes new track objects on every change, and the menu must show the track as it is now.
+*/
+type MenuTarget =
+  | { kind: 'split'; id: number }
+  // A track is known by the split where it starts: null for the first track.
+  | { kind: 'track'; startSplitId: number | null }
+const menuTarget = ref<MenuTarget | null>(null)
+
+const NO_MENU: ContextMenu = { label: '', items: [] }
+
+// A computed, so an item's disabled state follows the store and the page while the menu is open.
+const menu = computed(() => {
+  const target = menuTarget.value
+  if (target?.kind === 'split') {
+    const found = split.splits.find((point) => point.id === target.id)
+    if (found !== undefined) return splitMenu(found)
+  }
+  if (target?.kind === 'track') {
+    const found = split.tracks.find(
+      (track) => (track.startSplit?.id ?? null) === target.startSplitId,
+    )
+    if (found !== undefined) {
+      return trackMenu(found, {
+        exportTrack: (track) => {
+          emit('exportTrack', track)
+        },
+        isExporting: props.isExporting,
+      })
+    }
+  }
+  return NO_MENU
 })
+
+/*
+A right-click opens the menu of what is under the pointer, and only its x counts, so the number
+band is the waveform under it. A split's line is tried first, with the left click's reach; a miss
+is the track that holds the time there, so every x has a target. The event is left alone, which
+is what opens `UiContextMenu`; nothing is selected or moved.
+*/
+function onContextMenu(event: MouseEvent) {
+  /*
+  On macOS a Ctrl+click is a left press first and this event second. Dropping the press keeps its
+  release from also being a click or a range.
+  */
+  cancelPress()
+  const { duration, width } = canvasAxis()
+  const x = event.clientX - (event.currentTarget as HTMLElement).getBoundingClientRect().left
+  const hitSplit = splitNear(x)
+  if (hitSplit !== null) {
+    menuTarget.value = { kind: 'split', id: hitSplit.id }
+    return
+  }
+  const splitTimes = split.splits.map((point) => point.seconds)
+  const track = split.tracks[trackIndexAt(xToTime(x, duration, width), splitTimes)]
+  // No track means no file is open yet: neither this menu nor the browser's opens.
+  if (track === undefined) {
+    event.preventDefault()
+    return
+  }
+  menuTarget.value = { kind: 'track', startSplitId: track.startSplit?.id ?? null }
+}
 
 // The split numbers are canvas text, so the first draw is repeated once Albert Sans has loaded.
 useCanvasRedraw(canvas, draw)
@@ -177,14 +259,17 @@ watch(
 
 <template>
   <!-- No time axis of its own: the Whole file panel's one axis is under the loudness curve. -->
-  <canvas
-    ref="canvas"
-    class="block h-30 w-full cursor-pointer"
-    aria-label="Waveform of the whole file"
-    @pointerdown="onPointerDown"
-    @pointermove="onPointerMove"
-    @pointerup="onPointerUp"
-    @pointercancel="onPointerCancel"
-    @lostpointercapture="onPointerCancel"
-  />
+  <UiContextMenu :label="menu.label" :items="menu.items">
+    <canvas
+      ref="canvas"
+      class="block h-30 w-full cursor-pointer"
+      aria-label="Waveform of the whole file"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerCancel"
+      @lostpointercapture="onPointerCancel"
+      @contextmenu="onContextMenu"
+    />
+  </UiContextMenu>
 </template>

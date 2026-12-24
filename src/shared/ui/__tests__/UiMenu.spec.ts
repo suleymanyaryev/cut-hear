@@ -123,6 +123,26 @@ describe('UiMenu', () => {
     expect(select).not.toHaveBeenCalled()
   })
 
+  it('says under a disabled item why it is disabled', async () => {
+    const wrapper = mountMenu([
+      { label: 'Find duplicates', disabled: true, reason: 'A search is running', select: () => {} },
+    ])
+    await openMenu(wrapper)
+
+    const item = menuItems()[0]
+    expect(item?.querySelector('[data-reason]')?.textContent?.trim()).toBe('A search is running')
+  })
+
+  it('shows no reason on an item that is not disabled, or that has none', async () => {
+    const wrapper = mountMenu([
+      { label: 'Find duplicates', reason: 'A search is running', select: () => {} },
+      { label: 'Clear all splits…', disabled: true, select: () => {} },
+    ])
+    await openMenu(wrapper)
+
+    expect(document.querySelector('[data-reason]')).toBeNull()
+  })
+
   it('makes items with `checked` a choice, the current one checked', async () => {
     const wrapper = mountMenu([
       { label: 'System', checked: false, select: () => {} },

@@ -87,6 +87,7 @@ flowchart LR
 - **Changes that drop the user's work ask first.** The `split` store holds such an action as a question (`unlessItDiscards` in `split.ts`).
 - **A late result is dropped.** Every press takes a number, and a result that arrives for an older number changes nothing.
 - **The two export stores can't import each other**, so `export-lock` sits between them.
+- **The whole-file view can't import the track strip's export.** Its menu emits the track to export, and `ReviewPage` opens the single export and tells the view whether an export holds the lock.
 
 ## The theme
 

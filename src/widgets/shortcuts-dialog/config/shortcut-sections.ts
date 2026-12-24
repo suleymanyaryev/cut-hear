@@ -138,6 +138,10 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
         input: 'Drag across the waveform',
         does: 'Mark out a range of 1 s to 10 min and open the Range view',
       },
+      {
+        input: 'Right-click a split or a track',
+        does: 'Open its menu; the track strip has the same menus',
+      },
     ],
   },
   {

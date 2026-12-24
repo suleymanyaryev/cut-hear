@@ -46,6 +46,7 @@ import TrackView from '@/widgets/split-zoom/ui/TrackView.vue'
 import VolumeControl from '@/widgets/split-zoom/ui/VolumeControl.vue'
 import TrackList from '@/widgets/track-list/ui/TrackList.vue'
 import TrackNamePrefixField from '@/widgets/track-list/ui/TrackNamePrefixField.vue'
+import { useExportLockStore } from '@/widgets/track-strip/model/export-lock.ts'
 import { useExportSingleStore } from '@/widgets/track-strip/model/export-single.ts'
 import { useExportTracksStore } from '@/widgets/track-strip/model/export-tracks.ts'
 import ExportDialog from '@/widgets/track-strip/ui/ExportDialog.vue'
@@ -62,7 +63,8 @@ locks the page while it runs. The zoom panel shows the view the split store's `v
 Its title row follows DESIGN.md's Title-Row Rule: the view control and the editing actions of the
 view on show, a button that cannot apply there left out, and one that is blocked kept, disabled,
 its tooltip saying why. The player bar under the view holds the playing and, outside the Split
-view, the single export, with the line that says where it went.
+view, the single export. The line that says where a single export went is under it in every view,
+as the right-click menus export a track from any of them.
 
 The split store holds back an action that would discard pending splits as its one open question,
 and this page shows it: "Discard N pending splits?" with Apply first, Discard and Cancel, the
@@ -79,6 +81,7 @@ const split = useSplitStore()
 const player = usePlayerStore()
 const exporter = useExportTracksStore()
 const singleExport = useExportSingleStore()
+const exportLock = useExportLockStore()
 const shortcuts = useShortcutsDialogStore()
 
 // `?` anywhere on the page opens the shortcuts dialog, as the header's button does.
@@ -139,8 +142,7 @@ function confirmSingleExport(name: string) {
 
 /*
 The line that says where a single export went stays until the user's next press in the view or a
-key it acts on, a view switch, a selection change or a new range. The Split view has no such line.
-One getter each: a getter returning an array is a new array every time, so it would fire on any
+key it acts on, a view switch, a selection change or a new range, in every view. One getter each: a getter returning an array is a new array every time, so it would fire on any
 change at all.
 */
 watch(
@@ -166,7 +168,7 @@ const trackCountLine = computed(() => {
   return `${count} ${count === 1 ? 'track' : 'tracks'} · ${split.exportTrackCount} included`
 })
 const savedLine = computed(() =>
-  singleExport.status === 'saved' && split.view !== 'split'
+  singleExport.status === 'saved'
     ? { file: singleExport.savedFile, folder: singleExport.savedFolderName }
     : null,
 )
@@ -319,7 +321,14 @@ const viewOptions = computed(() => [
           Export to folder…
         </UiButton>
       </template>
-      <SourceWaveform />
+      <!--
+      The whole-file view cannot import the track strip's export, so the page joins them: it says
+      whether an export holds the lock, and opens the single export for the track the menu names.
+      -->
+      <SourceWaveform
+        :is-exporting="exportLock.isHeld"
+        @export-track="singleExport.openTrack($event)"
+      />
       <TrackStrip class="mt-3" />
       <LoudnessSettings class="mt-4 mb-3" />
       <LoudnessCurve />

@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { useSourceFileStore } from '@/entities/source-file/model/source-file.ts'
 import type { FoundMatch } from '@/entities/split/lib/find-matches.ts'
 import { useSplitStore } from '@/entities/split/model/split.ts'
+import { useExportSingleStore } from '../../model/export-single.ts'
 import TrackStrip from '../TrackStrip.vue'
+
+// A menu renders into document.body, so a strip left mounted would leave its menu to the next test.
+enableAutoUnmount(afterEach)
 
 /*
 The worker is replaced by an answer the spec chooses: by default the third track repeats the first.
@@ -33,7 +38,7 @@ function curveWithTwoGaps() {
 
 // The strip measures itself once mounted, and draws its blocks on the next render.
 async function mountStrip() {
-  const wrapper = mount(TrackStrip)
+  const wrapper = mount(TrackStrip, { attachTo: document.body, attrs: { class: 'mt-3' } })
   await flushPromises()
   return wrapper
 }
@@ -71,6 +76,25 @@ async function mountWithTwoGaps() {
   split.open(curveWithTwoGaps(), { windowSeconds: 0.05, durationSeconds: 100 })
   split.findSplits()
   return { split, wrapper: await mountStrip() }
+}
+
+// The menu renders into document.body, outside the wrapper.
+const menu = () => document.querySelector('[role="menu"]')
+const menuLabel = () => menu()?.firstElementChild?.textContent.trim()
+const menuItems = () => [...document.querySelectorAll('[role="menuitem"]')]
+const menuWords = () => menuItems().map((item) => item.textContent.trim())
+
+// A right-click, Shift+F10 and the Menu key all reach the page as a `contextmenu` event.
+async function rightClick(element: { trigger: (event: string) => Promise<void> } | undefined) {
+  await element?.trigger('contextmenu')
+  await flushPromises()
+}
+
+async function choose(label: string) {
+  const item = menuItems().find((candidate) => candidate.textContent.includes(label))
+  if (!item) throw new Error(`no ${label} item`)
+  item.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await flushPromises()
 }
 
 describe('TrackStrip', () => {
@@ -494,6 +518,93 @@ describe('TrackStrip', () => {
       expect(splitItems(wrapper).map((item) => item.attributes('aria-label')?.slice(0, 7))).toEqual(
         ['Split 1', 'Split 2', 'Split 3'],
       )
+    })
+  })
+
+  describe('the right-click menu', () => {
+    it('leaves the list the strip’s own element, which takes the caller’s class', async () => {
+      const { wrapper } = await mountWithTwoGaps()
+
+      expect(wrapper.get('ol').classes()).toContain('mt-3')
+    })
+
+    it('opens the split menu on a split item, and selects nothing', async () => {
+      const { split, wrapper } = await mountWithTwoGaps()
+
+      await rightClick(splitItems(wrapper)[1])
+
+      expect(menuLabel()).toBe('Split at 0:01:11.50')
+      expect(menuWords()).toEqual(['Select split', 'Delete split'])
+      // Detection selected track 1, and looking at a menu changes nothing.
+      expect(split.selectedSplit).toBeNull()
+      expect(split.selectedTrack?.number).toBe(1)
+    })
+
+    it('deletes that split from its menu, whichever is selected', async () => {
+      const { split, wrapper } = await mountWithTwoGaps()
+      await rightClick(splitItems(wrapper)[1])
+
+      await choose('Delete split')
+
+      expect(split.splits.map((point) => point.seconds)).toEqual([21])
+    })
+
+    it('opens the track menu on a block', async () => {
+      const { split, wrapper } = await mountWithTwoGaps()
+
+      await rightClick(blocks(wrapper)[1]?.get('button'))
+
+      expect(menuLabel()).toBe('Track 2 · 02')
+      expect(menuWords()).toEqual([
+        'Select track',
+        'Export track…',
+        'Leave out of export',
+        'Remove track',
+      ])
+      expect(split.selectedTrack?.number).toBe(1)
+    })
+
+    it('counts a block’s border, which is outside its button, as the block', async () => {
+      const { wrapper } = await mountWithTwoGaps()
+
+      await rightClick(blocks(wrapper)[2])
+
+      expect(menuLabel()).toBe('Track 3 · 03')
+    })
+
+    it('opens nothing on the strip itself, between its items', async () => {
+      const { wrapper } = await mountWithTwoGaps()
+
+      await rightClick(wrapper.get('ol'))
+
+      expect(menu()).toBeNull()
+    })
+
+    it('opens the single export for that track from Export track…, and selects nothing', async () => {
+      useSourceFileStore().file = new File([], 'Evening Set.m4a')
+      const { split, wrapper } = await mountWithTwoGaps()
+      split.renameTrack(split.splits[0]!.id, 'Chorus')
+      await rightClick(blocks(wrapper)[1]?.get('button'))
+
+      await choose('Export track…')
+
+      const singleExport = useExportSingleStore()
+      expect(singleExport.status).toBe('naming')
+      expect(singleExport.subject).toBe('track')
+      expect(singleExport.defaultName).toBe('Chorus')
+      expect(split.selectedTrack?.number).toBe(1)
+    })
+
+    it('still selects with a left click after a menu was opened and closed', async () => {
+      const { split, wrapper } = await mountWithTwoGaps()
+      await rightClick(blocks(wrapper)[1]?.get('button'))
+      menu()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await flushPromises()
+
+      await blocks(wrapper)[2]?.get('button').trigger('click')
+
+      expect(menu()).toBeNull()
+      expect(split.selectedTrack?.number).toBe(3)
     })
   })
 })
