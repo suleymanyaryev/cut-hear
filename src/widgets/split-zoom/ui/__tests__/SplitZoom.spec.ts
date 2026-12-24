@@ -174,25 +174,25 @@ describe('SplitZoom', () => {
       expect(wrapper.find('[aria-label="Split 1"]').exists()).toBe(false)
     })
 
-    it('moves the split 10 ms with Left and Right', async () => {
+    it('moves the split 10 ms with the keys where "," and "." sit on a US layout', async () => {
       const { split } = setup()
 
-      await press({ key: 'ArrowRight' })
+      await press({ code: 'Period', key: '.' })
       expect(split.selectedSplit?.seconds).toBeCloseTo(21.01)
 
-      await press({ key: 'ArrowLeft' })
-      await press({ key: 'ArrowLeft' })
+      await press({ code: 'Comma', key: ',' })
+      await press({ code: 'Comma', key: ',' })
       expect(split.selectedSplit?.seconds).toBeCloseTo(20.99)
     })
 
-    it('moves the split 100 ms with Shift and Left or Right', async () => {
+    it('moves the split 100 ms with Shift, whatever character Shift makes of the key', async () => {
       const { split } = setup()
 
-      await press({ key: 'ArrowRight', shiftKey: true })
+      await press({ code: 'Period', key: '>', shiftKey: true })
       expect(split.selectedSplit?.seconds).toBeCloseTo(21.1)
 
-      await press({ key: 'ArrowLeft', shiftKey: true })
-      await press({ key: 'ArrowLeft', shiftKey: true })
+      await press({ code: 'Comma', key: ',', shiftKey: true })
+      await press({ code: 'Comma', key: ',', shiftKey: true })
       expect(split.selectedSplit?.seconds).toBeCloseTo(20.9)
     })
 
@@ -200,7 +200,7 @@ describe('SplitZoom', () => {
       const { wrapper } = setup()
       const handle = handleOf(wrapper)
 
-      await press({ key: 'ArrowRight', shiftKey: true })
+      await press({ code: 'Period', key: '.', shiftKey: true })
 
       expect(handle.attributes('aria-valuetext')).toBe('0:00:21.10')
       // 0.1 s right of the centre of a 20 s window: 50.5 %.
@@ -213,20 +213,40 @@ describe('SplitZoom', () => {
       if (selected) split.moveSplit(selected.id, 30.95)
       await wrapper.vm.$nextTick()
 
-      await press({ key: 'ArrowRight', shiftKey: true })
+      await press({ code: 'Period', key: '.', shiftKey: true })
 
       expect(split.selectedSplit?.seconds).toBeCloseTo(31)
+    })
+
+    it('works on a Russian layout, where those keys type other letters', async () => {
+      const { split } = setup()
+
+      await press({ code: 'Period', key: 'ю' })
+      expect(split.selectedSplit?.seconds).toBeCloseTo(21.01)
+
+      await press({ code: 'Comma', key: 'б' })
+      expect(split.selectedSplit?.seconds).toBeCloseTo(21)
+    })
+
+    it('moves the split again while the key is held', async () => {
+      const { split } = setup()
+
+      await press({ code: 'Period', key: '.' })
+      await press({ code: 'Period', key: '.', repeat: true })
+      await press({ code: 'Period', key: '.', repeat: true })
+
+      expect(split.selectedSplit?.seconds).toBeCloseTo(21.03)
     })
 
     it('does not scroll the page or handle other keys', async () => {
       const { split } = setup()
 
-      const arrow = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true })
-      document.dispatchEvent(arrow)
+      const period = new KeyboardEvent('keydown', { code: 'Period', key: '.', cancelable: true })
+      document.dispatchEvent(period)
       const other = new KeyboardEvent('keydown', { key: 'a', cancelable: true })
       document.dispatchEvent(other)
 
-      expect(arrow.defaultPrevented).toBe(true)
+      expect(period.defaultPrevented).toBe(true)
       expect(other.defaultPrevented).toBe(false)
       expect(split.splits).toHaveLength(2)
     })
@@ -234,52 +254,42 @@ describe('SplitZoom', () => {
 
   describe('the playhead keys', () => {
     // The split is at 21 s, so the 8 s are 17 s to 25 s and the playhead waits at 17 s.
-    it('steps the playhead 100 ms forward with the key where "." sits on a US layout', async () => {
+    it('steps the playhead 100 ms forward with Right', async () => {
       setup()
 
-      await press({ code: 'Period', key: '.' })
+      await press({ key: 'ArrowRight' })
       expect(playhead()).toBeCloseTo(17.1, 6)
 
-      await press({ code: 'Period', key: '.' })
-      await press({ code: 'Period', key: '.' })
+      await press({ key: 'ArrowRight' })
+      await press({ key: 'ArrowRight' })
       expect(playhead()).toBeCloseTo(17.3, 6)
     })
 
-    it('steps it 100 ms back with the key where "," sits', async () => {
+    it('steps it 100 ms back with Left', async () => {
       setup()
-      await press({ code: 'Period', key: '.', shiftKey: true })
+      await press({ key: 'ArrowRight', shiftKey: true })
 
-      await press({ code: 'Comma', key: ',' })
+      await press({ key: 'ArrowLeft' })
 
       expect(playhead()).toBeCloseTo(17.9, 6)
     })
 
-    it('steps 1 s with Shift, whatever character Shift makes of the key', async () => {
+    it('steps 1 s with Shift', async () => {
       setup()
 
-      await press({ code: 'Period', key: '>', shiftKey: true })
+      await press({ key: 'ArrowRight', shiftKey: true })
       expect(playhead()).toBe(18)
 
-      await press({ code: 'Comma', key: '<', shiftKey: true })
-      expect(playhead()).toBe(17)
-    })
-
-    it('works on a Russian layout, where those keys type other letters', async () => {
-      setup()
-
-      await press({ code: 'Period', key: 'ю' })
-      expect(playhead()).toBeCloseTo(17.1, 6)
-
-      await press({ code: 'Comma', key: 'б' })
+      await press({ key: 'ArrowLeft', shiftKey: true })
       expect(playhead()).toBe(17)
     })
 
     it('steps again while the key is held', async () => {
       setup()
 
-      await press({ code: 'Period', key: '.' })
-      await press({ code: 'Period', key: '.', repeat: true })
-      await press({ code: 'Period', key: '.', repeat: true })
+      await press({ key: 'ArrowRight' })
+      await press({ key: 'ArrowRight', repeat: true })
+      await press({ key: 'ArrowRight', repeat: true })
 
       expect(playhead()).toBeCloseTo(17.3, 6)
     })
@@ -287,7 +297,7 @@ describe('SplitZoom', () => {
     it('does not scroll the page, and leaves the split where it is', async () => {
       const { split } = setup()
 
-      const step = new KeyboardEvent('keydown', { code: 'Period', key: '.', cancelable: true })
+      const step = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true })
       document.dispatchEvent(step)
 
       expect(step.defaultPrevented).toBe(true)
@@ -297,22 +307,22 @@ describe('SplitZoom', () => {
     it('stops at the edges of the 8 s', async () => {
       setup()
 
-      await press({ code: 'Comma', key: ',', shiftKey: true })
+      await press({ key: 'ArrowLeft', shiftKey: true })
       expect(playhead()).toBe(17)
 
-      for (let step = 0; step < 9; step++) await press({ code: 'Period', key: '.', shiftKey: true })
+      for (let step = 0; step < 9; step++) await press({ key: 'ArrowRight', shiftKey: true })
       expect(playhead()).toBe(25)
 
-      await press({ code: 'Period', key: '.' })
+      await press({ key: 'ArrowRight' })
       expect(playhead()).toBe(25)
     })
 
     it('does nothing with Alt, Ctrl or Cmd, which are the browser’s', async () => {
       setup()
 
-      await press({ code: 'Period', key: '.', altKey: true })
-      await press({ code: 'Comma', key: ',', ctrlKey: true })
-      await press({ code: 'Period', key: '.', metaKey: true })
+      await press({ key: 'ArrowRight', altKey: true })
+      await press({ key: 'ArrowLeft', ctrlKey: true })
+      await press({ key: 'ArrowRight', metaKey: true })
 
       expect(playhead()).toBe(17)
     })
@@ -322,7 +332,7 @@ describe('SplitZoom', () => {
       split.moveZoomTo(40)
       await wrapper.vm.$nextTick()
 
-      const step = new KeyboardEvent('keydown', { code: 'Period', key: '.', cancelable: true })
+      const step = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true })
       document.dispatchEvent(step)
 
       expect(step.defaultPrevented).toBe(false)
@@ -331,7 +341,7 @@ describe('SplitZoom', () => {
 
     it('takes the playhead back to the start of the 8 s with Home', async () => {
       setup()
-      await press({ code: 'Period', key: '>', shiftKey: true })
+      await press({ key: 'ArrowRight', shiftKey: true })
       expect(playhead()).toBe(18)
 
       const home = new KeyboardEvent('keydown', { code: 'Home', key: 'Home', cancelable: true })
@@ -343,7 +353,7 @@ describe('SplitZoom', () => {
 
     it('takes it back with Home from the split handle too, which would be the slider’s minimum', async () => {
       const { split, wrapper } = setup()
-      await press({ code: 'Period', key: '>', shiftKey: true })
+      await press({ key: 'ArrowRight', shiftKey: true })
       focusElement(handleOf(wrapper).element)
 
       const home = new KeyboardEvent('keydown', {
@@ -359,10 +369,10 @@ describe('SplitZoom', () => {
       expect(split.selectedSplit?.seconds).toBe(21)
     })
 
-    it('leaves Left, Right, Delete and Backspace to the split', async () => {
+    it('leaves ",", ".", Delete and Backspace to the split', async () => {
       const { split } = setup()
 
-      await press({ key: 'ArrowRight' })
+      await press({ code: 'Period', key: '.' })
       expect(split.selectedSplit?.seconds).toBeCloseTo(21.01)
       expect(playhead()).toBeCloseTo(17.01, 6)
 
@@ -407,7 +417,7 @@ describe('SplitZoom', () => {
     it('keeps the audition paused at the same time in the file, and plays on after decoding the moved 8 s', async () => {
       const { split, player, element } = await pausedAtTwoAndAHalf()
 
-      await press({ key: 'ArrowRight', shiftKey: true })
+      await press({ code: 'Period', key: '.', shiftKey: true })
 
       expect(split.selectedSplit?.seconds).toBeCloseTo(21.1, 6)
       expect(player.status).toBe('paused')
@@ -428,7 +438,7 @@ describe('SplitZoom', () => {
       player.toggle()
       element.currentTime = 4
 
-      await press({ key: 'ArrowLeft' })
+      await press({ code: 'Comma', key: ',' })
 
       expect(split.selectedSplit?.seconds).toBeCloseTo(20.99, 6)
       expect(player.status).toBe('paused')
@@ -461,8 +471,8 @@ describe('SplitZoom', () => {
     it('follows the playhead to the hundredth while it does not play', async () => {
       const { wrapper } = setup()
 
-      await press({ code: 'Period', key: '.' })
-      await press({ code: 'Period', key: '.' })
+      await press({ key: 'ArrowRight' })
+      await press({ key: 'ArrowRight' })
 
       const slider = playheadSliderOf(wrapper)
       expect(slider.attributes('aria-valuenow')).toBe('17.2')
@@ -815,7 +825,7 @@ describe('SplitZoom', () => {
     it('is redrawn where a step puts it, though nothing else changed', async () => {
       mountOnSplit()
 
-      await press({ code: 'Period', key: '.' })
+      await press({ key: 'ArrowRight' })
 
       // 17.1 s is 6.1 s into the window: 61 px.
       expect(lines.at(-1)).toBe(61)
@@ -1049,7 +1059,7 @@ describe('SplitZoom', () => {
     it('move with the split', async () => {
       mountOnSplit()
 
-      await press({ key: 'ArrowRight', shiftKey: true })
+      await press({ code: 'Period', key: '.', shiftKey: true })
 
       // The window stays at 11 to 31 s: the 8 s now run 17.1 to 25.1 s, at 61 and 141 px.
       expect(stemsAt().slice(-2)).toEqual([60, 140])
@@ -1247,7 +1257,7 @@ describe('SplitZoom', () => {
       const before = split.splits.map((point) => point.seconds)
 
       await press({ key: 'Delete' })
-      await press({ key: 'ArrowRight' })
+      await press({ code: 'Period', key: '.' })
 
       expect(split.splits.map((point) => point.seconds)).toEqual(before)
     })
@@ -1291,17 +1301,33 @@ describe('SplitZoom', () => {
   })
 
   describe("the keys are the page's", () => {
-    it('does nothing with Cmd, Ctrl or Alt: Cmd+Backspace does not delete, Alt+Left does not move', async () => {
+    it('does nothing with Cmd, Ctrl or Alt: Cmd+Backspace does not delete, Alt+"," does not move', async () => {
       const { split } = setup()
 
       await press({ key: 'Backspace', metaKey: true })
-      await press({ key: 'ArrowLeft', altKey: true })
-      await press({ key: 'ArrowRight', ctrlKey: true })
+      await press({ code: 'Comma', key: ',', altKey: true })
+      await press({ code: 'Period', key: '.', ctrlKey: true })
 
       expect(split.splits.map((point) => point.seconds)).toEqual([21, 71.5])
     })
 
     it('moves the split from the handle focused by Tab exactly as from elsewhere', async () => {
+      const { split, wrapper } = setup()
+      focusElement(handleOf(wrapper).element)
+
+      const period = new KeyboardEvent('keydown', {
+        code: 'Period',
+        key: '.',
+        bubbles: true,
+        cancelable: true,
+      })
+      handleOf(wrapper).element.dispatchEvent(period)
+
+      expect(split.selectedSplit?.seconds).toBeCloseTo(21.01)
+      expect(period.defaultPrevented).toBe(true)
+    })
+
+    it('moves the playhead with an arrow from the focused handle too, not the split', async () => {
       const { split, wrapper } = setup()
       focusElement(handleOf(wrapper).element)
 
@@ -1312,7 +1338,8 @@ describe('SplitZoom', () => {
       })
       handleOf(wrapper).element.dispatchEvent(arrow)
 
-      expect(split.selectedSplit?.seconds).toBeCloseTo(21.01)
+      expect(playhead()).toBeCloseTo(17.1, 6)
+      expect(split.selectedSplit?.seconds).toBe(21)
       expect(arrow.defaultPrevented).toBe(true)
     })
 

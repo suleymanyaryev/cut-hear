@@ -68,14 +68,19 @@ waveform, and hovering the strip shows the frequency and level under the pointer
 
 // DESIGN.md: the run-out line is 1 px.
 const RUN_OUT_WIDTH = 1
-// Arrow keys move 10 ms, one bucket; with Shift, 100 ms.
+// `,` and `.` move the selected split 10 ms, one bucket; with Shift, 100 ms.
 const KEY_STEP_SECONDS = 0.01
 const SHIFT_KEY_STEP_SECONDS = 0.1
-// `,` and `.` step the playhead 100 ms, with Shift 1 s.
+/*
+The split's keys are matched by the physical key, where `,` and `.` sit on a US layout, not by the
+character typed: Shift makes `<` and `>` of them on most layouts, and a Russian or similar layout
+types other letters there, so a match on `event.key` would lose the Shift step or the keys.
+*/
+const SPLIT_KEY_DIRECTIONS: Record<string, -1 | 1> = { Comma: -1, Period: 1 }
+// Left and Right step the playhead 100 ms, with Shift 1 s, as they move it in the other views.
 const PLAYHEAD_STEP_SECONDS = 0.1
 const SHIFT_PLAYHEAD_STEP_SECONDS = 1
-// The physical keys where `,` and `.` sit on a US layout, to step back and forward.
-const PLAYHEAD_KEY_DIRECTIONS: Record<string, -1 | 1> = { Comma: -1, Period: 1 }
+const PLAYHEAD_KEY_DIRECTIONS: Record<string, -1 | 1> = { ArrowLeft: -1, ArrowRight: 1 }
 
 const sourceFile = useSourceFileStore()
 const split = useSplitStore()
@@ -187,7 +192,7 @@ function isKeyActedOn(event: KeyboardEvent) {
     return true
   }
   // A held key steps again, so the playhead can be swept by keyboard.
-  const playheadDirection = PLAYHEAD_KEY_DIRECTIONS[event.code]
+  const playheadDirection = PLAYHEAD_KEY_DIRECTIONS[event.key]
   if (playheadDirection !== undefined) {
     stepPlayhead(playheadDirection, event.shiftKey)
     return true
@@ -197,7 +202,8 @@ function isKeyActedOn(event: KeyboardEvent) {
     if (!event.repeat) split.deleteSplit(selected.id)
     return true
   }
-  const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+  // A held key moves the split again, 10 ms at a time.
+  const direction = SPLIT_KEY_DIRECTIONS[event.code]
   if (direction === undefined) return false
   const moveSeconds = event.shiftKey ? SHIFT_KEY_STEP_SECONDS : KEY_STEP_SECONDS
   split.moveSplit(selected.id, selected.seconds + direction * moveSeconds)
@@ -207,7 +213,8 @@ function isKeyActedOn(event: KeyboardEvent) {
 /*
 The keys are the page's, not the handle's: this view is the one on show, so they work wherever the
 focus is (src/shared/lib/keyboard/use-page-keys.ts). The frame is the view's own root, so the
-handle, a slider, never counts as a control that keeps the arrows for itself.
+handle, a slider, never counts as a control that keeps the arrows for itself: they move the
+playhead from there too, and `,` and `.` move the split.
 */
 usePageKeys(isKeyActedOn, { root: () => frame.value })
 

@@ -1013,14 +1013,14 @@ describe('ReviewPage', () => {
       expect(split.selectedSplit?.seconds).toBe(46)
     })
 
-    it('leaves the arrow keys moving the new split, so it can be nudged at once', async () => {
+    it('leaves "," and "." moving the new split, so it can be nudged at once', async () => {
       const wrapper = mountPage()
       const split = useSplitStore()
       split.moveZoomTo(46)
       await wrapper.vm.$nextTick()
 
       await addSplitButton(wrapper).trigger('click')
-      pressKey('ArrowRight')
+      pressKey('.', { code: 'Period' })
 
       expect(split.selectedSplit?.seconds).toBeCloseTo(46.01)
     })
@@ -1058,12 +1058,12 @@ describe('ReviewPage', () => {
       expect(split.editCount).toBe(1)
     })
 
-    it('leaves the arrow keys moving the split that is selected next', async () => {
+    it('leaves "," and "." moving the split that is selected next', async () => {
       const wrapper = await mountPageOnSplit()
       const split = useSplitStore()
 
       await deleteSplitButton(wrapper).trigger('click')
-      pressKey('ArrowLeft')
+      pressKey(',', { code: 'Comma' })
 
       expect(split.selectedSplit?.seconds).toBeCloseTo(71.49)
     })
@@ -2209,7 +2209,7 @@ describe('ReviewPage', () => {
         ).toBe(true)
       })
 
-      it('leaves the arrow keys moving the new split, with nothing focused', async () => {
+      it('leaves "," and "." moving the new split, with nothing focused', async () => {
         const wrapper = await mountWithMark()
         const split = useSplitStore()
         split.addPendingSplit(30, false)
@@ -2218,7 +2218,7 @@ describe('ReviewPage', () => {
         await applyButton(wrapper).trigger('click')
         await flushPromises()
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-        pressKey('ArrowRight')
+        pressKey('.', { code: 'Period' })
 
         expect(split.selectedSplit?.seconds).toBeCloseTo(30.01)
       })
@@ -2477,12 +2477,12 @@ describe('ReviewPage', () => {
 
   describe('the play speed', () => {
     const views = [
-      ['Split', mountPageOnSplit, () => useSplitStore().selectedSplit!.seconds],
-      ['Track', () => mountPageWithTrack(2), () => usePlayerStore().playheadSeconds()!],
-      ['Range', mountPageWithRange, () => usePlayerStore().playheadSeconds()!],
+      ['Split', mountPageOnSplit],
+      ['Track', () => mountPageWithTrack(2)],
+      ['Range', mountPageWithRange],
     ] as const
 
-    describe.each(views)('in the %s view', (_, mountView, where) => {
+    describe.each(views)('in the %s view', (_, mountView) => {
       it('sits just before the volume control in the player bar, with the speed on its button and a slider named Play speed that reads it', async () => {
         const wrapper = await mountView()
         const slider = await playSpeedSlider(wrapper)
@@ -2566,6 +2566,9 @@ describe('ReviewPage', () => {
       it('leaves the view its keys after a drag of the slider and after a click on the button', async () => {
         const wrapper = await mountView()
         const slider = await playSpeedSlider(wrapper)
+        // Right moves the playhead in every view, so the playhead says whether the view had the key.
+        const player = usePlayerStore()
+        const where = () => player.playheadSeconds() ?? 0
 
         await dragSlider(slider.element)
         expect(document.activeElement).not.toBe(slider.element)
@@ -2611,19 +2614,19 @@ describe('ReviewPage', () => {
       await mouseClick(wrapper.get('button[aria-label="Select split 2 at 0:01:11.50"]').element)
       expect(document.activeElement).toBe(document.body)
 
-      pressKey('ArrowLeft')
+      pressKey(',', { code: 'Comma' })
       expect(split.selectedSplit?.seconds).toBeCloseTo(71.49)
 
-      pressKey('ArrowRight', { shiftKey: true })
+      pressKey('>', { code: 'Period', shiftKey: true })
       expect(split.selectedSplit?.seconds).toBeCloseTo(71.59)
     })
 
-    it('change nothing in the Split view with Cmd+Backspace or Alt+Left', async () => {
+    it('change nothing in the Split view with Cmd+Backspace or Alt+","', async () => {
       await mountPageOnSplit()
       const split = useSplitStore()
 
       pressKey('Backspace', { metaKey: true })
-      pressKey('ArrowLeft', { altKey: true })
+      pressKey(',', { code: 'Comma', altKey: true })
 
       expect(split.splits.map((point) => point.seconds)).toEqual([21, 71.5])
     })
