@@ -226,6 +226,27 @@ describe('useRangeDrag', () => {
     expect(drag.click).not.toHaveBeenCalled()
   })
 
+  describe('cancelPress', () => {
+    it('drops a drag, and says so; the release after it is neither a range nor a click', () => {
+      const drag = dragOf()
+      drag.onPointerDown(pointerAt(300).event)
+      drag.onPointerMove(pointerAt(500).event)
+
+      expect(drag.cancelPress()).toBe(true)
+      expect(drag.liveRange.value).toBeNull()
+      drag.onPointerMove(pointerAt(600).event)
+      drag.onPointerUp(pointerAt(600).event)
+
+      expect(drag.liveRange.value).toBeNull()
+      expect(drag.commit).not.toHaveBeenCalled()
+      expect(drag.click).not.toHaveBeenCalled()
+    })
+
+    it('has nothing to drop with no press', () => {
+      expect(dragOf().cancelPress()).toBe(false)
+    })
+  })
+
   describe('a release the browser never sent (a context menu over a Ctrl-click, say)', () => {
     it('drops the press on a move with no button held, with neither a range nor a click', () => {
       const drag = dragOf()

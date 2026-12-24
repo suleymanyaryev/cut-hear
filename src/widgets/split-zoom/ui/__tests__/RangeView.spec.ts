@@ -51,10 +51,24 @@ async function doubleClick(view: { element: Element }, clientX: number, button =
   await nextTick()
 }
 
-// A press or a double-click on the canvas, low down where the spectrogram strip is.
+// A press that lets go where it landed.
+async function click(view: { element: Element }, clientX: number) {
+  await pointer(view, 'pointerdown', clientX)
+  await pointer(view, 'pointerup', clientX)
+}
+
+// A press that moves in two steps, as a real one does, and lets go at the end.
+async function drag(view: { element: Element }, fromX: number, toX: number) {
+  await pointer(view, 'pointerdown', fromX)
+  await pointer(view, 'pointermove', (fromX + toX) / 2)
+  await pointer(view, 'pointermove', toX)
+  await pointer(view, 'pointerup', toX)
+}
+
+// A press, its release or a double-click on the canvas, low down where the spectrogram strip is.
 async function onTheStrip(
   wrapper: { get: (selector: string) => { element: Element } },
-  type: 'pointerdown' | 'dblclick',
+  type: 'pointerdown' | 'pointerup' | 'dblclick',
   clientX: number,
 ) {
   const event = new MouseEvent(type, { clientX, clientY: 240, buttons: 1, bubbles: true })
@@ -407,12 +421,25 @@ describe('RangeView', () => {
   })
 
   describe('a press', () => {
+    it('places the mark on release, where it landed, when it moved under 4 px', async () => {
+      const { split, wrapper } = setup()
+      const view = measured(wrapper)
+
+      await pointer(view, 'pointerdown', 700)
+      await pointer(view, 'pointermove', 703)
+      expect(split.markSeconds).toBeNull()
+      await pointer(view, 'pointerup', 703)
+
+      expect(split.markSeconds).toBe(17)
+      expect(split.range).toEqual({ startSeconds: 10, endSeconds: 20 })
+    })
+
     it('places the mark where it lands, leaving playback alone', async () => {
       const { player, split, toggleRange, wrapper } = setup()
       const view = measured(wrapper)
       const stop = vi.spyOn(player, 'stop')
 
-      await pointer(view, 'pointerdown', 700)
+      await click(view, 700)
 
       expect(split.markSeconds).toBe(17)
       expect(toggleRange).not.toHaveBeenCalled()
@@ -438,7 +465,7 @@ describe('RangeView', () => {
       const view = measured(wrapper)
 
       // 17.004 s is at x = 700.4.
-      await pointer(view, 'pointerdown', 700.4)
+      await click(view, 700.4)
 
       expect(split.markSeconds).toBe(17)
     })
@@ -454,12 +481,137 @@ describe('RangeView', () => {
       const view = measured(wrapper)
       expect(split.selectedSplit).toBeNull()
 
-      await pointer(view, 'pointerdown', 502)
+      await click(view, 502)
 
       expect(split.markSeconds).toBeCloseTo(15.02, 9)
       expect(split.selectedSplit).toBeNull()
       expect(split.view).toBe('range')
     })
+  })
+
+  describe('a drag across the range', () => {
+    it('makes the part it crossed the range, and places no mark', async () => {
+      const { split, wrapper } = setup()
+      const view = measured(wrapper)
+
+      await drag(view, 300, 800)
+
+      expect(split.range).toEqual({ startSeconds: 13, endSeconds: 18 })
+      expect(split.markSeconds).toBeNull()
+      expect(split.view).toBe('range')
+      expect(view.attributes('aria-valuemin')).toBe('13')
+      expect(view.attributes('aria-valuemax')).toBe('18')
+    })
+
+    it('narrows again inside the result, on the stretched axis', async () => {
+      const { split, wrapper } = setup()
+      const view = measured(wrapper)
+
+      await drag(view, 300, 800)
+      // 5 s now fill the 1,000 px: 200 px a second, from 13 s.
+      await drag(view, 200, 800)
+      // And now 3 s, from 14 s.
+      await drag(view, 1000, 500)
+
+      expect(split.range?.startSeconds).toBeCloseTo(15.5, 9)
+      expect(split.range?.endSeconds).toBeCloseTo(17, 9)
+    })
+
+    it('is held to the range’s end when the pointer leaves the view', async () => {
+      const { split, wrapper } = setup()
+
+      await drag(measured(wrapper), 600, 1400)
+
+      expect(split.range).toEqual({ startSeconds: 16, endSeconds: 20 })
+    })
+
+    it('that ends under 1 s changes nothing and places no mark', async () => {
+      const { split, wrapper } = setup()
+
+      await drag(measured(wrapper), 300, 390)
+
+      expect(split.range).toEqual({ startSeconds: 10, endSeconds: 20 })
+      expect(split.markSeconds).toBeNull()
+    })
+
+    it('does not start on the playhead, which it moves instead', async () => {
+      const { player, split, wrapper } = setup()
+
+      await drag(measured(wrapper), 6, 606)
+
+      expect(split.range).toEqual({ startSeconds: 10, endSeconds: 20 })
+      expect(split.markSeconds).toBeNull()
+      expect(player.playheadSeconds()).toBe(16)
+    })
+
+    it('is cancelled by Escape, with nothing changed at the release', async () => {
+      const { split, wrapper } = setup((store) => {
+        store.placeMark(12)
+      })
+      const view = measured(wrapper)
+      await pointer(view, 'pointerdown', 300)
+      await pointer(view, 'pointermove', 800)
+      const escape = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      })
+
+      document.dispatchEvent(escape)
+      await pointer(view, 'pointermove', 900)
+      await pointer(view, 'pointerup', 900)
+
+      expect(escape.defaultPrevented).toBe(true)
+      expect(split.range).toEqual({ startSeconds: 10, endSeconds: 20 })
+      expect(split.markSeconds).toBe(12)
+    })
+
+    it('leaves Escape to the browser when there is no drag to cancel', () => {
+      setup()
+      const escape = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      })
+
+      document.dispatchEvent(escape)
+
+      expect(escape.defaultPrevented).toBe(false)
+    })
+
+    // The browser counts the drag's press as the second of a double-click.
+    it('right after a click is no double-click, and the next real one still is', async () => {
+      const { player, wrapper } = setup()
+      const view = measured(wrapper)
+      player.seek(15)
+
+      await click(view, 300)
+      await drag(view, 300, 800)
+      await doubleClick(view, 800)
+      expect(player.playheadSeconds()).toBe(15)
+
+      // On the playhead itself, 2 s into the 5 s from 13 s, so the presses take hold of it.
+      await click(view, 402)
+      await click(view, 402)
+      await doubleClick(view, 402)
+      expect(player.playheadSeconds()).toBeCloseTo(15.01, 9)
+    })
+
+    it.each(['pointercancel', 'lostpointercapture'] as const)(
+      'is cancelled by %s, with nothing changed',
+      async (type) => {
+        const { split, wrapper } = setup()
+        const view = measured(wrapper)
+
+        await pointer(view, 'pointerdown', 300)
+        await pointer(view, 'pointermove', 800)
+        await pointer(view, type, 800)
+        await pointer(view, 'pointerup', 800)
+
+        expect(split.range).toEqual({ startSeconds: 10, endSeconds: 20 })
+        expect(split.markSeconds).toBeNull()
+      },
+    )
   })
 
   describe('the readout under the pointer', () => {
@@ -529,6 +681,7 @@ describe('RangeView', () => {
       measured(wrapper)
 
       await onTheStrip(wrapper, 'pointerdown', 700)
+      await onTheStrip(wrapper, 'pointerup', 700)
 
       expect(split.markSeconds).toBe(17)
     })

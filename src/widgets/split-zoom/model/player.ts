@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 
 import { FileReplacedError, useSourceFileStore } from '@/entities/source-file/model/source-file.ts'
-import type { TimeRange } from '@/entities/split/lib/range-between.ts'
+import { isTimeWithin, type TimeRange } from '@/entities/split/lib/range-between.ts'
 import { useSplitStore, type Split } from '@/entities/split/model/split.ts'
 import { createAudioElement, type Clip, type ReadyClip } from '../api/audio-element.ts'
 import { readSavedPlaySpeed, savePlaySpeed } from '../api/saved-play-speed.ts'
@@ -90,10 +90,11 @@ windows are held, the playing one and the one ahead.
 
 The range and the track each keep their own resting place, which is the stretch's start for a new
 stretch and after it has ended, and is tied to its stretch, so a view of another range or track
-never draws it. A subject's place stays while another plays and while another view is shown. A
-playhead moved before a stretch's first play is kept, and it moves without a new decode inside the
-window: `seek` sets `currentTime` while the stretch plays and the resting place otherwise (which the
-next play, or a clip still being decoded, starts from).
+never draws it. A range narrowed to a part of itself keeps the place when the part holds it. A
+subject's place stays while another plays and while another view is shown. A playhead moved before a
+stretch's first play is kept, and it moves without a new decode inside the window: `seek` sets
+`currentTime` while the stretch plays and the resting place otherwise (which the next play, or a
+clip still being decoded, starts from).
 
 The status has one owner, the audition or a stretch. Starting one takes the status from the other.
 A new range, or another selected track, or a selected track whose start or end moved, ends only its
@@ -835,27 +836,47 @@ export const usePlayerStore = defineStore('player', () => {
   }
 
   /*
-  Ends a stretch, if it is this subject's, and drops its place and its decoded WAV: the playhead is
-  back at the start. A stretch of the other subject plays on. A clip still on its way is stale by the
+  Ends a stretch, if it is this subject's, and lets go of its decoded WAV; its place stays, where the
+  sound stopped. A stretch of the other subject plays on. A clip still on its way is stale by the
   press number.
   */
-  function resetStretch(subject: StretchSubject) {
+  function endStretchOf(subject: StretchSubject) {
     if (activeSubject.value === subject) {
       if (stretchStatus.value !== 'idle') takePress()
       letGoOfStretch()
     }
-    restingPlaces[subject].value = null
     failure.value = null
   }
 
+  // Ends the subject's stretch and drops its place: the playhead is back at the start.
+  function resetStretch(subject: StretchSubject) {
+    endStretchOf(subject)
+    restingPlaces[subject].value = null
+  }
+
   /*
-  A new range, or none, ends the range: the playhead is back at the new range's start. Sync, like
-  the watch above, so a clip that arrives right after finds its press gone.
+  The subject's stretch became a part of itself (`next`). The sound ends, and the playhead stays
+  where it is when `next` holds it, so the user keeps their place while looking closer; otherwise it
+  goes to the start of `next`, which having no place means.
+  */
+  function narrowStretch(next: Stretch) {
+    endStretchOf(next.subject)
+    const seconds = restingPlaces[next.subject].value?.seconds
+    if (seconds !== undefined && isTimeWithin(seconds, next)) restStretchAt(next, seconds)
+    else restingPlaces[next.subject].value = null
+  }
+
+  /*
+  A fresh range from the whole-file view, or none, ends the range: the playhead is back at the new
+  range's start. A range narrowed in the Range view is still the one that was dragged out, so its
+  playhead can stay. Sync, like the watch above, so a clip that arrives right after finds its press
+  gone.
   */
   watch(
-    () => splitStore.range,
-    () => {
-      resetStretch('range')
+    () => [splitStore.range, splitStore.draggedOutRange] as const,
+    ([range, draggedOut], [, previousDraggedOut]) => {
+      if (range === null || draggedOut !== previousDraggedOut) resetStretch('range')
+      else narrowStretch({ ...range, subject: 'range' })
     },
     { flush: 'sync' },
   )

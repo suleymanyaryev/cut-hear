@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { rangeBetween } from '../range-between.ts'
+import { isTimeWithin, partBetween, rangeBetween } from '../range-between.ts'
 
 // A file of one hour.
 const DURATION = 3600
@@ -49,5 +49,37 @@ describe('rangeBetween', () => {
 
   it('refuses any range in a file under 1 s', () => {
     expect(rangeBetween(0, 0.8, 0.8)).toBeNull()
+  })
+})
+
+describe('partBetween', () => {
+  const whole = { startSeconds: 100, endSeconds: 1500 }
+
+  it('is the part between the two times, earlier first, with no 10 min limit', () => {
+    expect(partBetween(1400, 200, whole)).toEqual({ startSeconds: 200, endSeconds: 1400 })
+  })
+
+  it('is held to the whole at both ends', () => {
+    expect(partBetween(50, 2000, whole)).toEqual(whole)
+  })
+
+  it('is none under 1 s, counting only what lies in the whole', () => {
+    expect(partBetween(200, 201, whole)).toEqual({ startSeconds: 200, endSeconds: 201 })
+    expect(partBetween(200, 200.9, whole)).toBeNull()
+    expect(partBetween(1499.5, 1600, whole)).toBeNull()
+  })
+})
+
+describe('isTimeWithin', () => {
+  it('counts the two ends in', () => {
+    const stretch = { startSeconds: 10, endSeconds: 20 }
+
+    expect([9.99, 10, 15, 20, 20.01].map((seconds) => isTimeWithin(seconds, stretch))).toEqual([
+      false,
+      true,
+      true,
+      true,
+      false,
+    ])
   })
 })

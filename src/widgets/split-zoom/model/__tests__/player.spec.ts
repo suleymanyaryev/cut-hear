@@ -1768,6 +1768,82 @@ describe('the player store', () => {
       expect(clip).toHaveBeenCalledTimes(2)
     })
 
+    describe('narrowed to a part of itself', () => {
+      it('stops the sound, and the next press decodes the narrower range from the playhead', async () => {
+        const { player, split } = await playingRange()
+        // 6 s into the clip of 10 s to 30 s.
+        audio().currentTime = 6
+
+        split.narrowRange(14, 24)
+
+        expect(player.status).toBe('idle')
+        expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:clip-1')
+        expect(player.extent).toEqual({ startSeconds: 14, endSeconds: 24 })
+        expect(player.playheadSeconds()).toBe(16)
+
+        player.toggle()
+        await flush()
+
+        expect(clip).toHaveBeenLastCalledWith(14, 10)
+        expect(player.status).toBe('playing')
+        // 16 s is 2 s into the clip that starts at 14 s.
+        expect(audio().currentTime).toBe(2)
+      })
+
+      it('keeps a resting playhead inside it, however often it is narrowed', () => {
+        const { player, split } = setUpRange()
+        player.seek(20)
+
+        split.narrowRange(15, 25)
+        split.narrowRange(18, 23)
+
+        expect(player.playheadSeconds()).toBe(20)
+      })
+
+      it.each([
+        ['before', 12],
+        ['after', 28],
+      ])('takes a playhead left outside, %s it, to its start', (_, seconds) => {
+        const { player, split } = setUpRange()
+        player.seek(seconds)
+
+        split.narrowRange(15, 25)
+
+        expect(player.playheadSeconds()).toBe(15)
+      })
+
+      it('drops a decode still on its way for the wider range', async () => {
+        const { player, split } = setUpRange()
+        player.toggle()
+        expect(player.status).toBe('loading')
+
+        split.narrowRange(15, 25)
+        await flush()
+
+        expect(player.status).toBe('idle')
+        expect(play).not.toHaveBeenCalled()
+      })
+
+      it('plays on when the part is refused, or is the whole range', async () => {
+        const { player, split } = await playingRange()
+
+        split.narrowRange(15, 15.5)
+        split.narrowRange(0, 60)
+
+        expect(player.status).toBe('playing')
+      })
+
+      it('starts over in a fresh range from the whole-file view, even with the playhead inside it', () => {
+        const { player, split } = setUpRange()
+        split.narrowRange(15, 25)
+        player.seek(20)
+
+        split.setRange(12, 28)
+
+        expect(player.playheadSeconds()).toBe(12)
+      })
+    })
+
     it('lets go of the decoded range when the range is cleared', async () => {
       const { player, split } = await playingRange()
 

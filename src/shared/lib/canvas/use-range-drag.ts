@@ -13,7 +13,7 @@ export interface RangeDragSource {
   timeAt: (x: number) => number
   // The range a drag from `anchor` to `pointer` makes, as the split store would hold it, or null.
   rangeBetween: (anchorSeconds: number, pointerSeconds: number) => DraggedRange | null
-  // Holds the range; false when it is refused, which makes the drag a click.
+  // Takes the range; false makes the drag a click where the press began.
   commit: (anchorSeconds: number, pointerSeconds: number) => boolean
   // What a click at `x` does in the view: select a split, say.
   click: (x: number) => void
@@ -30,7 +30,8 @@ The pointer handlers that tell a click from a drag that makes a range (GLOSSARY.
 press takes hold of the pointer, so a drag that leaves the canvas goes on, and nothing happens
 until it has moved 4 px: then every move sets `liveRange` for the overlay. A release ends it as a
 range when `commit` accepts it, else as a click where the press began: a press that never moved
-4 px, and a drag under 1 s, are both clicks. A press anywhere starts a drag, a split's line
+4 px, and a drag the view refuses. `cancelPress` lets go of the press with neither, for a view that
+gives Escape that meaning. A press anywhere starts a drag, a split's line
 included, so dragging out a range never moves a split by accident.
 */
 export function useRangeDrag({ timeAt, rangeBetween, commit, click }: RangeDragSource) {
@@ -84,10 +85,17 @@ export function useRangeDrag({ timeAt, rangeBetween, commit, click }: RangeDragS
     if (!committed) click(startedAt)
   }
 
-  // The browser took the pointer away (a gesture, a lost capture): neither a range nor a click.
-  function onPointerCancel() {
+  // Neither a range nor a click, whatever the pointer does until its next press. Says whether there was a press.
+  function cancelPress() {
+    const wasPressed = pressX !== null
     resetPress()
+    return wasPressed
   }
 
-  return { liveRange, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }
+  // The browser took the pointer away: a gesture, a lost capture.
+  function onPointerCancel() {
+    cancelPress()
+  }
+
+  return { liveRange, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, cancelPress }
 }

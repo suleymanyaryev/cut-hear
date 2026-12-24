@@ -35,7 +35,7 @@ import { findGaps, type Gap } from '../lib/find-gaps.ts'
 import { proposeSplits } from '../lib/propose-splits.ts'
 import type { TrackMatch } from '../lib/match-words.ts'
 import { defaultTrackName } from '../lib/default-track-name.ts'
-import { rangeBetween, type TimeRange } from '../lib/range-between.ts'
+import { isTimeWithin, partBetween, rangeBetween, type TimeRange } from '../lib/range-between.ts'
 import { roundToTenth } from '../lib/round-to-tenth.ts'
 import { useEditLedger } from './edit-ledger.ts'
 import { useMatches, type TrackEnds } from './matches.ts'
@@ -164,10 +164,11 @@ every match.
 
 The range (GLOSSARY.md) is view state beside the window's centre: a stretch the user dragged out on
 the whole-file view, or none. It belongs to the file, so a setting change and the edits leave it
-alone; `reset` clears it. The panel shows the range's view after a new range and
+alone; `reset` clears it. A drag in the Range view narrows it (`narrowRange`) to a part of itself.
+The panel shows the range's view after a new range and
 the zoom view again as soon as the user selects a split or moves the window, since both are about
 the zoom view; the range stays while the zoom view is shown. The mark is a spot inside the range,
-placed by the user, cleared by a new range and kept otherwise; `addSplitAtMark` adds a split there,
+placed by the user, cleared by a new range or one narrowed to leave it outside, and kept otherwise; `addSplitAtMark` adds a split there,
 and `addSplitAt` at any time (the playhead), without selecting it, so the user stays in the Range view.
 */
 export const useSplitStore = defineStore('split', () => {
@@ -214,6 +215,11 @@ export const useSplitStore = defineStore('split', () => {
   // With nothing to centre on, the window starts at 0:00.
   const zoomCentreSeconds = ref(ZOOM_WINDOW_SECONDS / 2)
   const range = ref<TimeRange | null>(null)
+  /*
+  The range as it was dragged out on the whole-file view, before any narrowing. The player tells by
+  it a fresh range, where the playhead starts over, from a narrowed one, where it can stay.
+  */
+  const draggedOutRange = ref<TimeRange | null>(null)
   // The spot in the range where "Add split" puts a split (GLOSSARY.md), or none.
   const markSeconds = ref<number | null>(null)
   // The Track view's own mark, inside the selected track, or none (see `trackSpan` below).
@@ -910,11 +916,29 @@ export const useSplitStore = defineStore('split', () => {
     if (timing.value === null) return false
     const made = rangeBetween(anchorSeconds, pointerSeconds, timing.value.durationSeconds)
     if (made === null) return false
+    draggedOutRange.value = made
     range.value = made
     // A mark belongs to the range it was placed in.
     markSeconds.value = null
     view.value = 'range'
     return true
+  }
+
+  /*
+  Narrows the range to the part of it the user dragged across in the Range view. A part under 1 s is
+  refused, and so is the whole range, which is no change: a playing range plays on. The mark goes
+  when it is left outside, so "Add split" never acts on a spot the user cannot see.
+  */
+  function narrowRange(anchorSeconds: number, pointerSeconds: number) {
+    const whole = range.value
+    if (whole === null) return
+    const part = partBetween(anchorSeconds, pointerSeconds, whole)
+    if (part === null) return
+    if (part.startSeconds === whole.startSeconds && part.endSeconds === whole.endSeconds) return
+    range.value = part
+    if (markSeconds.value !== null && !isTimeWithin(markSeconds.value, part)) {
+      markSeconds.value = null
+    }
   }
 
   // Places the mark, held inside the range: a split is never added outside the stretch on show.
@@ -1212,6 +1236,7 @@ export const useSplitStore = defineStore('split', () => {
     selection.value = null
     zoomCentreSeconds.value = ZOOM_WINDOW_SECONDS / 2
     range.value = null
+    draggedOutRange.value = null
     markSeconds.value = null
     trackMarkSeconds.value = null
     clearPending()
@@ -1245,6 +1270,7 @@ export const useSplitStore = defineStore('split', () => {
     selectedTrack,
     zoomCentreSeconds,
     range,
+    draggedOutRange,
     markSeconds,
     trackMarkSeconds,
     selectedTrackEndSplits,
@@ -1284,6 +1310,7 @@ export const useSplitStore = defineStore('split', () => {
     isTrackSelected,
     moveZoomTo,
     setRange,
+    narrowRange,
     placeMark,
     placeTrackMark,
     addPendingSplit,

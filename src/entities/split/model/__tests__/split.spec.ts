@@ -3076,6 +3076,92 @@ describe('the split store', () => {
     })
   })
 
+  describe('narrowing the range', () => {
+    it('makes the part dragged across the range, whichever way the drag goes, and again inside it', () => {
+      const store = loadedStore()
+      store.setRange(10, 30)
+
+      store.narrowRange(26, 14)
+      expect(store.range).toEqual({ startSeconds: 14, endSeconds: 26 })
+
+      store.narrowRange(16, 20)
+      expect(store.range).toEqual({ startSeconds: 16, endSeconds: 20 })
+
+      store.narrowRange(17, 18)
+      expect(store.range).toEqual({ startSeconds: 17, endSeconds: 18 })
+    })
+
+    it('holds the part to the range, so a range only gets smaller', () => {
+      const store = loadedStore()
+      store.setRange(10, 30)
+
+      store.narrowRange(20, 45)
+
+      expect(store.range).toEqual({ startSeconds: 20, endSeconds: 30 })
+    })
+
+    it('refuses a part under 1 s, and leaves the range and the mark', () => {
+      const store = markedStore(20)
+
+      store.narrowRange(12, 12.9)
+      // Only 0.5 s of this drag is inside the range.
+      store.narrowRange(29.5, 40)
+
+      expect(store.range).toEqual({ startSeconds: 10, endSeconds: 30 })
+      expect(store.markSeconds).toBe(20)
+    })
+
+    it('does nothing without a range', () => {
+      const store = loadedStore()
+
+      store.narrowRange(10, 20)
+
+      expect(store.range).toBeNull()
+    })
+
+    it('keeps a mark inside the narrower range, its ends included', () => {
+      const store = markedStore(20)
+
+      store.narrowRange(15, 25)
+      expect(store.markSeconds).toBe(20)
+
+      store.narrowRange(20, 24)
+      expect(store.markSeconds).toBe(20)
+    })
+
+    it.each([
+      ['before', 21, 28],
+      ['after', 12, 19],
+    ])('drops a mark that is left outside, %s it', (_, anchor, pointer) => {
+      const store = markedStore(20)
+
+      store.narrowRange(anchor, pointer)
+
+      expect(store.markSeconds).toBeNull()
+      expect(store.canAddSplitAtMark).toBe(false)
+    })
+
+    it('leaves the view and the edits alone', () => {
+      const store = loadedStore()
+      store.setRange(10, 30)
+
+      store.narrowRange(15, 25)
+
+      expect(store.view).toBe('range')
+      expect(store.editCount).toBe(0)
+    })
+
+    it('gives way to a fresh range from the whole-file view, which clears the mark even inside it', () => {
+      const store = markedStore(20)
+      store.narrowRange(15, 25)
+
+      store.setRange(5, 40)
+
+      expect(store.range).toEqual({ startSeconds: 5, endSeconds: 40 })
+      expect(store.markSeconds).toBeNull()
+    })
+  })
+
   describe('the mark', () => {
     it('is none on a new range, and placed inside the range', () => {
       const store = loadedStore()

@@ -18,6 +18,10 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 
 ## [Unreleased]
 
+### Added
+
+- In the Range view, drag across part of the range to look closer: that part becomes the range and fills the panel, and you can do it again, down to 1 s. A click still places the mark, now when you let go. Escape cancels a drag.
+
 ## [2.4.0] - 2026-12-18
 
 ### Changed
