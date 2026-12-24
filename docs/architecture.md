@@ -70,7 +70,7 @@ flowchart LR
   sourceFile -- "loudness curve, spectrogram, on mount" --> reviewPage
   reviewPage -- "open(curve, spectrogram), prefix" --> split
   reviewPage -- "stop, on export and unmount" --> player
-  split -- "selection, range, view" --> player
+  split -- "selection, range, track window, view" --> player
   player -- "clip" --> sourceFile
   split -- "tracks and names" --> exporter
   split -- "one track" --> exporterSingle

@@ -31,7 +31,7 @@ import LoudnessCurve from '@/widgets/loudness-curve/ui/LoudnessCurve.vue'
 import LoudnessSettings from '@/widgets/loudness-curve/ui/LoudnessSettings.vue'
 import SourceWaveform from '@/widgets/source-waveform/ui/SourceWaveform.vue'
 import { rangeTitle } from '@/widgets/split-zoom/lib/range-title.ts'
-import { confidenceStepOfKey } from '@/widgets/split-zoom/lib/step-of-key.ts'
+import { confidenceKeyDirection } from '@/widgets/split-zoom/lib/bracket-key.ts'
 import { trackTitle } from '@/widgets/split-zoom/lib/track-title.ts'
 import { zoomTitle } from '@/widgets/split-zoom/lib/zoom-title.ts'
 import { useQuestionMarkKey } from '@/widgets/shortcuts-dialog/lib/use-question-mark-key.ts'
@@ -91,9 +91,9 @@ useQuestionMarkKey(() => {
 first, and the one before it, and open the Split view on it.
 */
 usePageKeys((event) => {
-  const step = confidenceStepOfKey(event)
+  const direction = confidenceKeyDirection(event)
   // Left to the browser when the walk goes nowhere, as `[` and `]` are at the end of the splits.
-  return step !== null && split.selectAdjacentByConfidence(step)
+  return direction !== null && split.selectAdjacentByConfidence(direction)
 })
 
 const { loudness, loudnessWindowSeconds, durationSeconds, spectrogram } = sourceFile

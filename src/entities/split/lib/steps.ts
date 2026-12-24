@@ -1,4 +1,4 @@
-import type { TimeRange } from './range-between.ts'
+import { partBetween, type TimeRange } from './range-between.ts'
 
 // Which way a step goes: -1 is back, 1 is forward.
 export type StepDirection = -1 | 1
@@ -28,9 +28,22 @@ export function stretchOnShow({ stretches, position }: Steps): TimeRange | null 
   return stretches[position] ?? null
 }
 
-// The steps after the user drags out `stretch`: it follows the one on show and is the last.
-export function withStretch({ stretches, position }: Steps, stretch: TimeRange): Steps {
-  return { stretches: [...stretches.slice(0, position + 1), stretch], position: position + 1 }
+/*
+The steps after a drag across the stretch on show, from `anchorSeconds` to `pointerSeconds`: the part
+it crossed follows that stretch and is the last. Null for a drag that is no step: a part under 1 s,
+and the whole stretch, which is no change, so a sound that is on plays on.
+*/
+export function withPart(
+  steps: Steps,
+  anchorSeconds: number,
+  pointerSeconds: number,
+): Steps | null {
+  const whole = stretchOnShow(steps)
+  const part = whole && partBetween(anchorSeconds, pointerSeconds, whole)
+  if (whole === null || part === null) return null
+  if (part.startSeconds === whole.startSeconds && part.endSeconds === whole.endSeconds) return null
+  const position = steps.position + 1
+  return { stretches: [...steps.stretches.slice(0, position), part], position }
 }
 
 // The steps with the next stretch in `direction` on show, or null at that end of the list.

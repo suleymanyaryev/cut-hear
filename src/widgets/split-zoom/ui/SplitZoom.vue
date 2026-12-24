@@ -19,9 +19,9 @@ import { stepKeyDirection, usePageKeys } from '@/shared/lib/keyboard/use-page-ke
 import { formatHundredths } from '@/shared/lib/time/format-hundredths.ts'
 import { roundToMillisecond } from '@/shared/lib/time/round-to-millisecond.ts'
 import { auditionEdgeRects } from '../lib/audition-edges.ts'
+import { bracketKeyDirection } from '../lib/bracket-key.ts'
 import { createSpectrogramStrip } from '../lib/draw-spectrogram-strip.ts'
 import { draggedTime } from '../lib/dragged-time.ts'
-import { stepOfKey } from '../lib/step-of-key.ts'
 import { usePlayheadSlider } from '../lib/use-playhead-slider.ts'
 import { useSpectrogramReadout } from '../lib/use-spectrogram-readout.ts'
 import { useSplitDrag } from '../lib/use-split-drag.ts'
@@ -147,12 +147,12 @@ function stepPlayhead(direction: -1 | 1, isShifted: boolean) {
 }
 
 /*
-Whether the key stepped: at the first or last split, or over the discard question, it did not, and
-an audition that is on goes on untouched. The player carries a sound that was on over to the new
-split.
+Whether the key selected another split: at the first or last one, or over the discard question, it did
+not, and an audition that is on goes on untouched. The player carries a sound that was on over to
+the new split.
 */
-function isStepKeyActedOn(step: -1 | 1) {
-  return player.carryOver(() => split.selectAdjacentSplit(step))
+function isBracketKeyActedOn(direction: -1 | 1) {
+  return player.carryOver(() => split.selectAdjacentSplit(direction))
 }
 
 /*
@@ -179,8 +179,8 @@ function isSpaceKeyActedOn(event: KeyboardEvent) {
 function isKeyActedOn(event: KeyboardEvent) {
   // Left to Chrome, they would undo the last typing: in a track name field, whose focus leaves this view.
   if (stepKeyDirection(event) !== null) return true
-  const step = stepOfKey(event)
-  if (step !== null) return isStepKeyActedOn(step)
+  const bracketDirection = bracketKeyDirection(event)
+  if (bracketDirection !== null) return isBracketKeyActedOn(bracketDirection)
   if (event.key === ' ') return isSpaceKeyActedOn(event)
   const selected = split.selectedSplit
   if (selected === null) return false

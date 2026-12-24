@@ -3621,14 +3621,14 @@ describe('the split store', () => {
         expect(store.range).toEqual(SECOND)
         store.stepBack()
         expect(store.range).toEqual(FIRST)
-        expect(store.stepBack()).toBe(false)
+        store.stepBack()
         expect(store.range).toEqual(FIRST)
 
         store.stepForward()
         expect(store.range).toEqual(SECOND)
         store.stepForward()
         expect(store.range).toEqual(THIRD)
-        expect(store.stepForward()).toBe(false)
+        store.stepForward()
         expect(store.range).toEqual(THIRD)
       })
 
@@ -3675,7 +3675,7 @@ describe('the split store', () => {
         store.setRange(5, 40)
 
         expect(store.hasSteps).toBe(false)
-        expect(store.stepBack()).toBe(false)
+        store.stepBack()
         expect(store.range).toEqual({ startSeconds: 5, endSeconds: 40 })
       })
 
@@ -3717,21 +3717,24 @@ describe('the split store', () => {
         expect(store.trackWindow).toEqual({ startSeconds: 26, endSeconds: 36 })
         store.stepBack()
         expect(store.trackWindow).toEqual(WHOLE)
-        expect(store.stepBack()).toBe(false)
+        store.stepBack()
+        expect(store.trackWindow).toEqual(WHOLE)
         expect(store.selectedTrack?.number).toBe(2)
 
         store.stepForward()
         store.stepForward()
         expect(store.trackWindow).toEqual({ startSeconds: 28, endSeconds: 33 })
-        expect(store.stepForward()).toBe(false)
+        store.stepForward()
+        expect(store.trackWindow).toEqual({ startSeconds: 28, endSeconds: 33 })
       })
 
       it('has no step on a whole track that was never zoomed', () => {
         const store = pendingStore()
 
         expect(store.hasSteps).toBe(false)
-        expect(store.stepBack()).toBe(false)
-        expect(store.stepForward()).toBe(false)
+        store.stepBack()
+        store.stepForward()
+        expect(store.trackWindow).toEqual(WHOLE)
       })
 
       it('brings nothing back that a zoom dropped', () => {
@@ -3789,9 +3792,11 @@ describe('the split store', () => {
 
         change(store)
 
+        const shown = store.trackWindow
         expect(store.view).toBe('track')
         expect(store.hasSteps).toBe(false)
-        expect(store.stepBack()).toBe(false)
+        store.stepBack()
+        expect(store.trackWindow).toEqual(shown)
       })
     })
 
@@ -3830,8 +3835,8 @@ describe('the split store', () => {
           false,
           false,
         ])
-        expect(store.stepBack()).toBe(false)
-        expect(store.stepForward()).toBe(false)
+        store.stepBack()
+        store.stepForward()
         expect(store.range).toEqual(SECOND)
         expect(store.trackWindow).toEqual({ startSeconds: 26, endSeconds: 36 })
       })
