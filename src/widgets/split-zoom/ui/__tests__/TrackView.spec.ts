@@ -108,10 +108,24 @@ async function doubleClick(view: { element: Element }, clientX: number, button =
   await nextTick()
 }
 
-// A press or a double-click on the canvas, low down where the spectrogram strip is.
+// A press that lets go where it landed.
+async function click(view: { element: Element }, clientX: number) {
+  await pointer(view, 'pointerdown', clientX)
+  await pointer(view, 'pointerup', clientX)
+}
+
+// A press that moves in two steps, as a real one does, and lets go at the end.
+async function drag(view: { element: Element }, fromX: number, toX: number) {
+  await pointer(view, 'pointerdown', fromX)
+  await pointer(view, 'pointermove', (fromX + toX) / 2)
+  await pointer(view, 'pointermove', toX)
+  await pointer(view, 'pointerup', toX)
+}
+
+// A press, its release or a double-click on the canvas, low down where the spectrogram strip is.
 async function onTheStrip(
   wrapper: { get: (selector: string) => { element: Element } },
-  type: 'pointerdown' | 'dblclick',
+  type: 'pointerdown' | 'pointerup' | 'dblclick',
   clientX: number,
 ) {
   const event = new MouseEvent(type, { clientX, clientY: 240, buttons: 1, bubbles: true })
@@ -164,6 +178,14 @@ function measured(wrapper: ReturnType<typeof setup>['wrapper']) {
   } as DOMRect)
   view.element.setPointerCapture = vi.fn()
   return view
+}
+
+// The track window is 31 s to 41 s: 100 px a second.
+function setupZoomed(pendingSeconds: number[] = []) {
+  const parts = setup()
+  for (const seconds of pendingSeconds) parts.split.addPendingSplit(seconds, false)
+  parts.split.setTrackWindow(31, 41)
+  return parts
 }
 
 describe('TrackView', () => {
@@ -702,13 +724,25 @@ describe('TrackView', () => {
   })
 
   describe('a press', () => {
+    it('places the mark on release, where it landed, when it moved under 4 px', async () => {
+      const { split, wrapper } = setup()
+      const view = measured(wrapper)
+
+      await pointer(view, 'pointerdown', 400)
+      await pointer(view, 'pointermove', 403)
+      expect(split.trackMarkSeconds).toBeNull()
+      await pointer(view, 'pointerup', 403)
+
+      expect(split.trackMarkSeconds).toBeCloseTo(41.2, 9)
+      expect(split.trackWindow).toEqual({ startSeconds: 21, endSeconds: 71.5 })
+    })
+
     it('places the mark where it lands, leaving the playhead and playback alone', async () => {
       const { player, split, toggleSpy, wrapper } = setup()
       const view = measured(wrapper)
 
       // 400 px of 1000 is 40 % of 50.5 s from 21 s.
-      await pointer(view, 'pointerdown', 400)
-      await pointer(view, 'pointerup', 400)
+      await click(view, 400)
 
       expect(split.trackMarkSeconds).toBeCloseTo(41.2, 9)
       expect(player.playheadSeconds()).toBe(21)
@@ -734,7 +768,7 @@ describe('TrackView', () => {
       const view = measured(wrapper)
 
       // 41.204 s is at x = 400.08.
-      await pointer(view, 'pointerdown', 400.08)
+      await click(view, 400.08)
 
       expect(split.trackMarkSeconds).toBeCloseTo(41.2, 9)
     })
@@ -746,8 +780,7 @@ describe('TrackView', () => {
       player.seek(40)
       await nextTick()
 
-      await pointer(view, 'pointerdown', 997)
-      await pointer(view, 'pointerup', 997)
+      await click(view, 997)
 
       expect(grab).not.toHaveBeenCalled()
       // 3 px short of the end split's line, which is 71.5 s: the mark goes there, no split does.
@@ -765,7 +798,7 @@ describe('TrackView', () => {
       split.showView('track')
       const view = measured(wrapper)
 
-      await pointer(view, 'pointerdown', 400)
+      await click(view, 400)
 
       expect(split.markSeconds).toBe(40)
     })
@@ -791,7 +824,7 @@ describe('TrackView', () => {
       const view = measured(wrapper)
 
       // The pending split is at x = 400; 407 px is 41.55 s on the 10 ms grid.
-      await pointer(view, 'pointerdown', 407)
+      await click(view, 407)
 
       expect(split.selectedPendingSplit).toBeNull()
       expect(split.trackMarkSeconds).toBeCloseTo(41.55, 9)
@@ -815,7 +848,7 @@ describe('TrackView', () => {
       split.addPendingSplit(41.2, true)
       const view = measured(wrapper)
 
-      await pointer(view, 'pointerdown', 700)
+      await click(view, 700)
 
       expect(split.selectedPendingSplit).toBeNull()
       expect(split.pendingSplits).toEqual([41.2])
@@ -832,6 +865,166 @@ describe('TrackView', () => {
       await pointer(view, 'pointerdown', 798)
 
       expect(split.selectedPendingSplit).toBeCloseTo(61.3, 9)
+    })
+  })
+
+  // The track's 50.5 s is 19.8 px a second: 200 px is 31.1 s and 800 px is 61.4 s.
+  describe('a drag across the track', () => {
+    const WHOLE = { startSeconds: 21, endSeconds: 71.5 }
+
+    it('zooms in to the part it crossed, with the track still selected and no mark placed', async () => {
+      const { split, wrapper } = setup()
+      const view = measured(wrapper)
+
+      await drag(view, 200, 800)
+
+      expect(split.trackWindow?.startSeconds).toBeCloseTo(31.1, 9)
+      expect(split.trackWindow?.endSeconds).toBeCloseTo(61.4, 9)
+      expect(split.selectedTrack?.number).toBe(2)
+      expect(split.trackMarkSeconds).toBeNull()
+      expect(split.view).toBe('track')
+      expect(Number(view.attributes('aria-valuemin'))).toBeCloseTo(31.1, 9)
+      expect(Number(view.attributes('aria-valuemax'))).toBeCloseTo(61.4, 9)
+    })
+
+    it('zooms in again inside the result, on the stretched axis', async () => {
+      const { split, wrapper } = setup()
+      const view = measured(wrapper)
+
+      await drag(view, 200, 800)
+      // 30.3 s now fill the 1,000 px, from 31.1 s.
+      await drag(view, 100, 600)
+      // And now 15.15 s, from 34.13 s.
+      await drag(view, 1000, 400)
+
+      expect(split.trackWindow?.startSeconds).toBeCloseTo(40.19, 9)
+      expect(split.trackWindow?.endSeconds).toBeCloseTo(49.28, 9)
+    })
+
+    it('is held to the track’s end when the pointer leaves the view', async () => {
+      const { split, wrapper } = setup()
+
+      await drag(measured(wrapper), 600, 1400)
+
+      expect(split.trackWindow?.startSeconds).toBeCloseTo(51.3, 9)
+      expect(split.trackWindow?.endSeconds).toBe(71.5)
+    })
+
+    it('that ends under 1 s changes nothing and places no mark', async () => {
+      const { split, wrapper } = setup()
+
+      await drag(measured(wrapper), 300, 315)
+
+      expect(split.trackWindow).toEqual(WHOLE)
+      expect(split.trackMarkSeconds).toBeNull()
+    })
+
+    it('does not start on the playhead, which it moves instead', async () => {
+      const { player, split, wrapper } = setup()
+
+      await drag(measured(wrapper), 4, 504)
+
+      expect(split.trackWindow).toEqual(WHOLE)
+      expect(player.playheadSeconds()).toBeCloseTo(46.25, 9)
+    })
+
+    it('does not start on a pending split, which it selects instead', async () => {
+      const { split, wrapper } = setup()
+      split.addPendingSplit(41.2, false)
+
+      await drag(measured(wrapper), 403, 800)
+
+      expect(split.trackWindow).toEqual(WHOLE)
+      expect(split.selectedPendingSplit).toBeCloseTo(41.2, 9)
+      expect(split.trackMarkSeconds).toBeNull()
+    })
+
+    it('keeps a selected pending split that is still on show', async () => {
+      const { split, wrapper } = setup()
+      split.addPendingSplit(41.2, true)
+
+      await drag(measured(wrapper), 200, 800)
+
+      expect(split.selectedPendingSplit).toBeCloseTo(41.2, 9)
+    })
+
+    it('is cancelled by Escape, which leaves the selected pending split to the next Escape', async () => {
+      const { split, wrapper } = setup()
+      split.addPendingSplit(41.2, true)
+      const view = measured(wrapper)
+      await pointer(view, 'pointerdown', 200)
+      await pointer(view, 'pointermove', 800)
+
+      await press({ key: 'Escape' })
+      await pointer(view, 'pointermove', 900)
+      await pointer(view, 'pointerup', 900)
+
+      expect(split.trackWindow).toEqual(WHOLE)
+      expect(split.trackMarkSeconds).toBeNull()
+      expect(split.selectedPendingSplit).toBeCloseTo(41.2, 9)
+
+      await press({ key: 'Escape' })
+      expect(split.selectedPendingSplit).toBeNull()
+    })
+
+    it.each(['pointercancel', 'lostpointercapture'] as const)(
+      'is cancelled by %s, with nothing changed',
+      async (type) => {
+        const { split, wrapper } = setup()
+        const view = measured(wrapper)
+
+        await pointer(view, 'pointerdown', 200)
+        await pointer(view, 'pointermove', 800)
+        await pointer(view, type, 800)
+        await pointer(view, 'pointerup', 800)
+
+        expect(split.trackWindow).toEqual(WHOLE)
+        expect(split.trackMarkSeconds).toBeNull()
+      },
+    )
+
+    it('right after a click is no double-click', async () => {
+      const { player, wrapper } = setup()
+      const view = measured(wrapper)
+      player.seek(45)
+
+      await click(view, 200)
+      await drag(view, 200, 800)
+      await doubleClick(view, 800)
+
+      expect(player.playheadSeconds()).toBe(45)
+    })
+  })
+
+  describe('zoomed in', () => {
+    it('places the mark, and a pending split, at the time under the pointer', async () => {
+      const { split, wrapper } = setupZoomed()
+
+      await click(measured(wrapper), 250)
+      await press({ key: 'Enter' })
+
+      expect(split.trackMarkSeconds).toBe(33.5)
+      expect(split.pendingSplits).toEqual([33.5])
+      expect(split.selectedPendingSplit).toBe(33.5)
+    })
+
+    it('selects no pending split that is just off the view', async () => {
+      // 30.98 s is 2 px left of the view's edge.
+      const { player, split, wrapper } = setupZoomed([30.98])
+      player.seek(36)
+
+      await click(measured(wrapper), 1)
+
+      expect(split.selectedPendingSplit).toBeNull()
+      expect(split.trackMarkSeconds).toBeCloseTo(31.01, 9)
+    })
+
+    it('shows the next track whole on ]', async () => {
+      const { split } = setupZoomed()
+
+      await press({ key: ']', code: 'BracketRight' })
+
+      expect(split.trackWindow).toEqual({ startSeconds: 71.5, endSeconds: 100 })
     })
   })
 
@@ -890,6 +1083,7 @@ describe('TrackView', () => {
 
       // 400 px of 1000 is 40 % of 50.5 s from 21 s.
       await onTheStrip(wrapper, 'pointerdown', 400)
+      await onTheStrip(wrapper, 'pointerup', 400)
 
       expect(split.trackMarkSeconds).toBeCloseTo(41.2, 9)
     })

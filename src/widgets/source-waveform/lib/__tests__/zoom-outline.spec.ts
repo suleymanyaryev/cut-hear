@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { zoomOutline } from '../zoom-outline.ts'
+import { shownOutline, zoomOutline } from '../zoom-outline.ts'
 
 /*
 docs/concepts/05-time-on-screen.md: sample1.m4a on a 1373.98 px canvas, the window on the split at
@@ -35,5 +35,32 @@ describe('zoomOutline', () => {
 
   it('covers the whole canvas for a file shorter than the window', () => {
     expect(zoomOutline(6, 20, 12, 600)).toEqual({ left: 0, right: 600 })
+  })
+})
+
+// A 100 s file on a 1,000 px canvas: 10 px a second.
+describe('shownOutline', () => {
+  const zoomCentreSeconds = 50
+  const trackWindow = { startSeconds: 30, endSeconds: 45 }
+
+  it('is the track window in the Track view', () => {
+    expect(shownOutline({ view: 'track', zoomCentreSeconds, trackWindow }, 100, 1000)).toEqual({
+      left: 300,
+      right: 450,
+    })
+  })
+
+  it('is the 20 s zoom window in the Split view', () => {
+    expect(shownOutline({ view: 'split', zoomCentreSeconds, trackWindow }, 100, 1000)).toEqual({
+      left: 400,
+      right: 600,
+    })
+  })
+
+  it('is none in the Range view, or with no track selected', () => {
+    expect(shownOutline({ view: 'range', zoomCentreSeconds, trackWindow }, 100, 1000)).toBeNull()
+    expect(
+      shownOutline({ view: 'track', zoomCentreSeconds, trackWindow: null }, 100, 1000),
+    ).toBeNull()
   })
 })

@@ -149,6 +149,13 @@ function markedSecondTrack() {
   return store
 }
 
+// `markedSecondTrack`, zoomed in to a part of its track 2 (22 s to 42 s).
+function zoomedStore(anchorSeconds = 26, pointerSeconds = 36) {
+  const store = markedSecondTrack()
+  store.setTrackWindow(anchorSeconds, pointerSeconds)
+  return store
+}
+
 // Track 2 (22 s to 42 s) is selected with its mark at 30 s.
 function pendingStore() {
   const store = loadedStore()
@@ -3370,6 +3377,216 @@ describe('the split store', () => {
       store.placeTrackMark(14)
 
       expect(store.editCount).toBe(0)
+    })
+  })
+
+  describe('the track window', () => {
+    const WHOLE = { startSeconds: 22, endSeconds: 42 }
+
+    it('is the whole selected track, and none with no track selected', () => {
+      const store = loadedStore()
+      expect(store.trackWindow).toEqual({ startSeconds: 0, endSeconds: 22 })
+
+      store.selectTrack(store.tracks[1]!)
+      expect(store.trackWindow).toEqual(WHOLE)
+
+      store.moveZoomTo(5)
+      expect(store.trackWindow).toBeNull()
+      store.setTrackWindow(5, 10)
+      expect(store.trackWindow).toBeNull()
+    })
+
+    it('is the part dragged across the track, whichever way the drag goes, and again inside it', () => {
+      const store = zoomedStore(36, 26)
+      expect(store.trackWindow).toEqual({ startSeconds: 26, endSeconds: 36 })
+
+      store.setTrackWindow(28, 33)
+      expect(store.trackWindow).toEqual({ startSeconds: 28, endSeconds: 33 })
+
+      store.setTrackWindow(30, 31)
+      expect(store.trackWindow).toEqual({ startSeconds: 30, endSeconds: 31 })
+    })
+
+    it('leaves the track selected, the view, the splits and the edits alone', () => {
+      const store = zoomedStore()
+
+      expect(store.selectedTrack).toMatchObject({ number: 2, startSeconds: 22, lengthSeconds: 20 })
+      expect(store.view).toBe('track')
+      expect(store.splits).toHaveLength(2)
+      expect(store.editCount).toBe(0)
+    })
+
+    it('is held to the window on show, so it only gets smaller', () => {
+      const store = zoomedStore()
+
+      store.setTrackWindow(30, 41)
+
+      expect(store.trackWindow).toEqual({ startSeconds: 30, endSeconds: 36 })
+    })
+
+    it('refuses a part under 1 s, and leaves the window and the mark', () => {
+      const store = zoomedStore()
+
+      store.setTrackWindow(27, 27.9)
+      // Only 0.5 s of this drag is inside the window.
+      store.setTrackWindow(35.5, 41)
+
+      expect(store.trackWindow).toEqual({ startSeconds: 26, endSeconds: 36 })
+      expect(store.trackMarkSeconds).toBe(30)
+    })
+
+    it('keeps a mark inside it, and drops one left outside', () => {
+      const store = zoomedStore()
+      expect(store.trackMarkSeconds).toBe(30)
+
+      store.setTrackWindow(31, 36)
+
+      expect(store.trackMarkSeconds).toBeNull()
+      expect(store.canAddPendingSplit).toBe(false)
+    })
+
+    it('holds the mark inside it, not only inside the track', () => {
+      const store = zoomedStore()
+
+      store.placeTrackMark(23)
+      expect(store.trackMarkSeconds).toBe(26)
+
+      store.placeTrackMark(41)
+      expect(store.trackMarkSeconds).toBe(36)
+    })
+
+    it('keeps every pending split, and lets go of a selected one left outside', () => {
+      const store = pendingTwo()
+
+      store.setTrackWindow(30, 40)
+      expect(store.selectedPendingSplit).toBe(36)
+
+      store.setTrackWindow(30, 35)
+      expect(store.selectedPendingSplit).toBeNull()
+      expect(store.pendingSplits).toEqual([27, 36])
+      expect(store.discardQuestion).toBeNull()
+    })
+
+    it('applies the pending splits outside it with the rest', () => {
+      const store = pendingTwo()
+      store.setTrackWindow(30, 35)
+      store.addPendingSplit(32, false)
+
+      store.applyPendingSplits()
+
+      expect(store.splits.map((split) => split.seconds)).toEqual([22, 27, 32, 36, 42])
+      expect(store.view).toBe('split')
+      expect(store.selectedSplit?.seconds).toBe(27)
+      expect(store.trackWindow).toBeNull()
+    })
+
+    it('takes no pending split at a time outside it', () => {
+      const store = zoomedStore()
+
+      store.addPendingSplit(24, false)
+      store.addPendingSplit(38, false)
+
+      expect(store.pendingSplits).toEqual([])
+    })
+
+    it('takes a pending split at its very edge on the 10 ms grid inside it', () => {
+      const store = zoomedStore(26.004, 35.996)
+
+      // The nearest grid times, 26 s and 36 s, are just off the view.
+      store.placeTrackMark(26)
+      store.addPendingSplitAtMark()
+      store.addPendingSplit(35.996, false)
+
+      expect(store.pendingSplits).toEqual([26.01, 35.99])
+    })
+
+    it('keeps the room of a pending split measured from the track’s ends, not its own', () => {
+      const store = zoomedStore()
+
+      store.addPendingSplit(26.2, false)
+
+      expect(store.pendingSplits).toEqual([26.2])
+    })
+
+    it('is kept through view switches, and when a split is added in another track', () => {
+      const store = zoomedStore()
+
+      store.setRange(5, 15)
+      store.addSplitAt(10)
+      store.showView('track')
+
+      expect(store.selectedTrack?.number).toBe(3)
+      expect(store.trackWindow).toEqual({ startSeconds: 26, endSeconds: 36 })
+    })
+
+    describe('is the whole track again', () => {
+      it('for another track, and for the first one when it is selected again', () => {
+        const store = zoomedStore()
+
+        store.selectTrack(store.tracks[2]!)
+        expect(store.trackWindow).toEqual({ startSeconds: 42, endSeconds: 60 })
+
+        store.selectTrack(store.tracks[1]!)
+        expect(store.trackWindow).toEqual(WHOLE)
+      })
+
+      it('when the selected track is selected again, which keeps its pending splits', () => {
+        const store = pendingTwo()
+        store.setTrackWindow(30, 40)
+
+        store.selectTrack(store.tracks[1]!)
+
+        expect(store.trackWindow).toEqual(WHOLE)
+        expect(store.pendingSplits).toEqual([27, 36])
+        expect(store.selectedPendingSplit).toBe(36)
+      })
+
+      it('when one of its end splits moves', () => {
+        const store = zoomedStore()
+
+        store.moveSplit(store.splits[1]!.id, 41)
+
+        expect(store.trackWindow).toEqual({ startSeconds: 22, endSeconds: 41 })
+      })
+
+      it('when a track removal merges it', () => {
+        const store = zoomedStore()
+
+        store.removeTrack(store.tracks[0]!)
+
+        expect(store.trackWindow).toEqual({ startSeconds: 0, endSeconds: 42 })
+      })
+
+      it('when a file is opened, one of the same length included', () => {
+        const store = useSplitStore()
+        const curve = curveOf([LOUD, 400])
+        store.open(curve, timing(curve))
+        store.setTrackWindow(5, 10)
+
+        store.open(curve, timing(curve))
+
+        expect(store.trackWindow).toEqual({ startSeconds: 0, endSeconds: 20 })
+        store.reset()
+        expect(store.trackWindow).toBeNull()
+      })
+    })
+
+    it('is never seen stale by a watcher when the track changes', () => {
+      const store = zoomedStore()
+      const seen: unknown[] = []
+      watch(
+        () => store.trackWindow,
+        (trackWindow) => {
+          seen.push(trackWindow)
+        },
+        { flush: 'sync' },
+      )
+
+      store.selectTrack(store.tracks[2]!)
+
+      for (const trackWindow of seen)
+        expect(trackWindow).toEqual({ startSeconds: 42, endSeconds: 60 })
+      expect(seen.length).toBeGreaterThan(0)
     })
   })
 

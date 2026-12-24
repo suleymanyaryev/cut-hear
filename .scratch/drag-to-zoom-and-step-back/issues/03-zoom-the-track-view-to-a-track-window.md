@@ -6,21 +6,21 @@
 
 Ticket 02 does not gate this one, but both change the split store, the player and the same press handling in the two views: do 02 first and follow its pattern, not side by side.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A drag across part of the Track view stretches that part across the panel; the track is still selected in the track list, the track strip and the title.
-- [ ] A second and a third drag zoom further each time.
-- [ ] The whole-file view outlines the track window, not the whole track.
-- [ ] The band, the 1 s floor, Escape and the 4 px click rule behave as in the Range view (ticket 02): the mark is placed on release, and a drag places none.
-- [ ] A press within 6 px of the playhead still drags the playhead, and a press within 6 px of a pending split still selects it; neither zooms.
-- [ ] In a zoomed Track view, a click places the mark, and a pending split lands, at the time under the pointer.
-- [ ] Play starts at the playhead and stops at the track window's end; Home and the playhead's slider work within the track window.
-- [ ] After a zoom, the playhead stays if it is inside the track window and goes to its start if it was outside; a mark outside is dropped.
-- [ ] After a zoom, a selected pending split outside the track window is let go but stays pending. Pending splits outside are not drawn, and applying applies them all.
-- [ ] Zooming while sound plays stops it; the next play plays the track window.
-- [ ] Selecting another track shows it whole.
-- [ ] Moving one of the selected track's end splits, or a track removal that merges it, drops the track window and shows the track whole.
-- [ ] Applying pending splits leaves the Track view as it does today.
-- [ ] The Split view behaves as before.
-- [ ] The split store's spec, the player's spec, the Track view's spec and the whole-file outline's spec cover the rules above.
-- [ ] `CHANGELOG.md` has a line for the change.
+- [x] A drag across part of the Track view stretches that part across the panel; the track is still selected in the track list, the track strip and the title.
+- [x] A second and a third drag zoom further each time.
+- [x] The whole-file view outlines the track window, not the whole track.
+- [x] The band, the 1 s floor, Escape and the 4 px click rule behave as in the Range view (ticket 02): the mark is placed on release, and a drag places none.
+- [x] A press within 6 px of the playhead still drags the playhead, and a press within 6 px of a pending split still selects it; neither zooms.
+- [x] In a zoomed Track view, a click places the mark, and a pending split lands, at the time under the pointer.
+- [x] Play starts at the playhead and stops at the track window's end; Home and the playhead's slider work within the track window.
+- [x] After a zoom, the playhead stays if it is inside the track window and goes to its start if it was outside; a mark outside is dropped.
+- [x] After a zoom, a selected pending split outside the track window is let go but stays pending. Pending splits outside are not drawn, and applying applies them all.
+- [x] Zooming while sound plays stops it; the next play plays the track window.
+- [x] Selecting another track shows it whole.
+- [x] Moving one of the selected track's end splits, or a track removal that merges it, drops the track window and shows the track whole.
+- [x] Applying pending splits leaves the Track view as it does today.
+- [x] The Split view behaves as before.
+- [x] The split store's spec, the player's spec, the Track view's spec and the whole-file outline's spec cover the rules above.
+- [x] `CHANGELOG.md` has a line for the change.

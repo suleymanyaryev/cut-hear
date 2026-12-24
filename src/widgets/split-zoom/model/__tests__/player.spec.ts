@@ -1954,6 +1954,115 @@ describe('the player store', () => {
 
       expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:clip-1')
     })
+
+    describe('zoomed to a track window', () => {
+      it('stops the sound, and the next press decodes the track window from the playhead', async () => {
+        const { player, split } = await playingTrack()
+        // 6 s into the clip of 22 s to 42 s.
+        audio().currentTime = 6
+
+        split.setTrackWindow(26, 36)
+
+        expect(player.status).toBe('idle')
+        expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:clip-1')
+        expect(player.extent).toEqual({ startSeconds: 26, endSeconds: 36 })
+        expect(player.playheadSeconds()).toBe(28)
+
+        player.toggle()
+        await flush()
+
+        // The clip ends where the track window does, so the sound stops there.
+        expect(clip).toHaveBeenLastCalledWith(26, 10)
+        expect(player.status).toBe('playing')
+        expect(audio().currentTime).toBe(2)
+      })
+
+      it.each([
+        ['stays where it is inside it', 30, 30],
+        ['goes to its start from before it', 23, 26],
+        ['goes to its start from after it', 40, 26],
+      ])('has a playhead that %s', (_, seconds, expected) => {
+        const { player, split } = setUpTrack()
+        player.seek(seconds)
+
+        split.setTrackWindow(26, 36)
+
+        expect(player.playheadSeconds()).toBe(expected)
+      })
+
+      it('holds a seek and Home to the track window', () => {
+        const { player, split } = setUpTrack()
+        split.setTrackWindow(26, 36)
+
+        player.seek(41)
+        expect(player.playheadSeconds()).toBe(36)
+
+        player.seek(23)
+        expect(player.playheadSeconds()).toBe(26)
+
+        player.seek(30)
+        player.backToStart()
+        expect(player.playheadSeconds()).toBe(26)
+      })
+
+      it('plays on when the part is refused, or is the whole track', async () => {
+        const { player, split } = await playingTrack()
+
+        split.setTrackWindow(30, 30.5)
+        split.setTrackWindow(0, 60)
+
+        expect(player.status).toBe('playing')
+      })
+
+      it('plays on when a split is added in another track', async () => {
+        const { player, split } = setUpTrack()
+        split.setTrackWindow(26, 36)
+        player.toggle()
+        await flush()
+
+        split.addSplitAt(10)
+
+        expect(player.status).toBe('playing')
+        expect(player.extent).toEqual({ startSeconds: 26, endSeconds: 36 })
+      })
+
+      it('gives way to another track, shown whole with the playhead at its start', async () => {
+        const { player, split } = setUpTrack()
+        split.setTrackWindow(26, 36)
+        player.toggle()
+        await flush()
+
+        split.selectTrack(split.tracks[2]!)
+
+        expect(player.status).toBe('idle')
+        expect(player.extent).toEqual({ startSeconds: 42, endSeconds: 60 })
+        expect(player.playheadSeconds()).toBe(42)
+      })
+
+      it('gives way to the whole track when an end split moves, with the playhead at its start', () => {
+        const { player, split } = setUp()
+        split.moveZoomTo(42)
+        split.selectTrack(split.tracks[1]!)
+        split.setTrackWindow(26, 36)
+        player.seek(30)
+
+        split.moveSplit(split.splits[1]!.id, 43)
+
+        expect(player.extent).toEqual({ startSeconds: 22, endSeconds: 43 })
+        expect(player.playheadSeconds()).toBe(22)
+      })
+
+      it('keeps the playhead when the same track is selected again, which shows it whole', () => {
+        const { player, split } = setUpTrack()
+        split.setTrackWindow(26, 36)
+        player.seek(30)
+
+        split.selectTrack(split.tracks[1]!)
+
+        expect(player.extent).toEqual({ startSeconds: 22, endSeconds: 42 })
+        expect(player.playheadSeconds()).toBe(30)
+      })
+    })
   })
 
   describe('a long track, through a moving window', () => {

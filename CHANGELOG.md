@@ -21,6 +21,7 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 ### Added
 
 - In the Range view, drag across part of the range to look closer: that part becomes the range and fills the panel, and you can do it again, down to 1 s. A click still places the mark, now when you let go. Escape cancels a drag.
+- In the Track view, drag across part of the track to zoom in: that part fills the panel and is what plays, and you can do it again, down to 1 s. The track stays selected, pending splits outside the part are kept, and the whole-file view outlines the part. A click still places the mark, now when you let go. Select the track again to see it whole.
 
 ## [2.4.0] - 2026-12-18
 

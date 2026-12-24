@@ -487,7 +487,7 @@ The whole-file waveform, the loudness curve, the contrast lane and the zoom pane
 
 - 120px tall: a 22px split-number band over a 98px wave area. Lands and split lines cover the wave area only.
 - Each split's number is centred on its line in the band, in `split`; the selected one sits in a filled rust circle 20px across, in `on-split`.
-- **Zoom window:** in the Split view only, the stretch it shows, outlined in 1.5px `ink` over the wave area, matching the Split view's frame. The Track view outlines its track's stretch the same way.
+- **Zoom window:** in the Split view only, the stretch it shows, outlined in 1.5px `ink` over the wave area, matching the Split view's frame. The Track view outlines the track window the same way.
 - **Range overlay:** `ink` at 10% alpha over the wave area with 1px `ink` edges, over the lands and under the split lines, in all three zoom panel views.
 
 **Loudness curve and contrast lane**
@@ -501,7 +501,7 @@ The whole-file waveform, the loudness curve, the contrast lane and the zoom pane
 
 - **Frame:** a 320px canvas framed in 1.5px `ink`, the bars inside it, the waveform in the top half and the spectrogram strip, as tall, under a 1.5px `ink` line.
 - **Split view:** the gap is one `land` band with a flat 1px `wave` run-out line at its centre (near-silence, not nothing), and flat `ground` before 0 s and past the file's end. The split is a 3px `split` line with a 14 × 10px handle at its top. The audition's edges are `ink` brackets, never a tint: at each edge a 2px stem, 16px long, down from the top and up from the bottom, each ending in an 8px foot pointing inward; over the ground, under the split lines.
-- **Track and Range views:** the stretch fills the canvas, bars on the same pitch, lands over them, split lines full height; a track's end splits are on its edges. No run-out line. A drag draws the range overlay, full height.
+- **Track and Range views:** the stretch fills the canvas, bars on the same pitch, lands over them, split lines full height; a whole track's end splits are on its edges. No run-out line. A drag draws the range overlay, full height.
 - **Mark:** a dashed 1px `ink` line, full height, on a whole pixel, under the playhead; never rust.
 - **Pending split:** a solid 2px `ink` line, full height, with an 8px `ink` diamond at the top and bottom edge; selected, 4px with 12px diamonds. Over the split lines, under the mark. Never rust, and no split line, mark or playhead has diamonds.
 - **Playhead:** a 1px `ink` line on a whole pixel, always drawn, over the split lines, pending splits and mark, under the frame.

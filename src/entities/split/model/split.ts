@@ -37,6 +37,7 @@ import type { TrackMatch } from '../lib/match-words.ts'
 import { defaultTrackName } from '../lib/default-track-name.ts'
 import { isTimeWithin, partBetween, rangeBetween, type TimeRange } from '../lib/range-between.ts'
 import { roundToTenth } from '../lib/round-to-tenth.ts'
+import { trackExtent } from '../lib/track-extent.ts'
 import { useEditLedger } from './edit-ledger.ts'
 import { useMatches, type TrackEnds } from './matches.ts'
 
@@ -53,6 +54,16 @@ const GRID_STEPS_PER_SECOND = 100
 
 function snapToGrid(seconds: number) {
   return Math.round(seconds * GRID_STEPS_PER_SECOND) / GRID_STEPS_PER_SECOND
+}
+
+/*
+The grid time nearest to `seconds` that lies inside `stretch`. A dragged stretch seldom starts or
+ends on the grid, so the nearest one to a time at its edge can be just outside, where it isn't seen.
+*/
+function snapToGridWithin(seconds: number, stretch: TimeRange) {
+  const nearest = snapToGrid(seconds)
+  if (nearest < stretch.startSeconds) return snapToGrid(nearest + 1 / GRID_STEPS_PER_SECOND)
+  return nearest > stretch.endSeconds ? snapToGrid(nearest - 1 / GRID_STEPS_PER_SECOND) : nearest
 }
 
 /*
@@ -170,6 +181,11 @@ the zoom view again as soon as the user selects a split or moves the window, sin
 the zoom view; the range stays while the zoom view is shown. The mark is a spot inside the range,
 placed by the user, cleared by a new range or one narrowed to leave it outside, and kept otherwise; `addSplitAtMark` adds a split there,
 and `addSplitAt` at any time (the playhead), without selecting it, so the user stays in the Range view.
+
+The track window (GLOSSARY.md) is the part of the selected track the Track view shows and plays: all
+of it, until a drag in that view zooms in (`setTrackWindow`). What the user sees, hears, marks or
+adds a pending split at is held to it. What belongs to the track, its name, its ends, its matches,
+its room for pending splits and applying them, is not. It is dropped with its track.
 */
 export const useSplitStore = defineStore('split', () => {
   const curve = shallowRef<Float32Array | null>(null)
@@ -222,7 +238,7 @@ export const useSplitStore = defineStore('split', () => {
   const draggedOutRange = ref<TimeRange | null>(null)
   // The spot in the range where "Add split" puts a split (GLOSSARY.md), or none.
   const markSeconds = ref<number | null>(null)
-  // The Track view's own mark, inside the selected track, or none (see `trackSpan` below).
+  // The Track view's own mark, inside the track window, or none (see `trackSpan` below).
   const trackMarkSeconds = ref<number | null>(null)
   /*
   The pending splits of the selected track (GLOSSARY.md), in time order, each on the 10 ms grid, and
@@ -379,14 +395,31 @@ export const useSplitStore = defineStore('split', () => {
       ? null
       : `${track.startSplit?.id ?? 'first'}/${track.startSeconds}/${track.startSeconds + track.lengthSeconds}`
   })
+  /*
+  The part of the selected track the user zoomed in to, or null while the track is shown whole, with
+  the span of the track it was made for.
+  */
+  const zoomedPart = shallowRef<{ span: string; part: TimeRange } | null>(null)
+  /*
+  The track window. The watch below drops the zoomed part when the track changes, but other sync
+  watchers, the player's, can run before it does. Comparing the spans here means none of them ever
+  reads a part of a track that is gone.
+  */
+  const trackWindow = computed<TimeRange | null>(() => {
+    const track = selectedTrack.value
+    if (track === null) return null
+    const zoomed = zoomedPart.value
+    return zoomed !== null && zoomed.span === trackSpan.value ? zoomed.part : trackExtent(track)
+  })
   function clearPending() {
     pendingSeconds.value = []
     selectedPendingSeconds.value = null
   }
-  // The pending splits are the track's too: they are only valid between its two ends.
+  // The pending splits are the track's too: they are only valid between its two ends. So is the zoom.
   watch(
     trackSpan,
     () => {
+      zoomedPart.value = null
       trackMarkSeconds.value = null
       clearPending()
     },
@@ -499,6 +532,17 @@ export const useSplitStore = defineStore('split', () => {
   )
 
   /*
+  Where a pending split asked for at a time goes: on the 10 ms grid, in the track window, so the user
+  sees it, and with room. Null when the time is off the view or there is no room.
+  */
+  function pendingPlaceAt(seconds: number) {
+    const shown = trackWindow.value
+    if (shown === null || !isTimeWithin(seconds, shown)) return null
+    const onGrid = snapToGridWithin(seconds, shown)
+    return hasRoomForPending(onGrid) ? onGrid : null
+  }
+
+  /*
   "Add pending split" puts one at the Track view's mark, while there is room and no pending split is
   selected: the user finishes with the selected one first.
   */
@@ -506,7 +550,7 @@ export const useSplitStore = defineStore('split', () => {
     () =>
       trackMarkSeconds.value !== null &&
       selectedPendingSeconds.value === null &&
-      hasRoomForPending(snapToGrid(trackMarkSeconds.value)),
+      pendingPlaceAt(trackMarkSeconds.value) !== null,
   )
 
   // Finds the gaps again from the two settings. Nothing but the gaps changes.
@@ -564,6 +608,7 @@ export const useSplitStore = defineStore('split', () => {
     firstTrackInclusion.value = 'included'
     ledger.clear()
     matches.drop()
+    zoomedPart.value = null
     trackMarkSeconds.value = null
     clearPending()
     // The first track starts with the file, so it is keyed by no split and exists with none.
@@ -796,7 +841,8 @@ export const useSplitStore = defineStore('split', () => {
 
   /*
   Selects the track, keyed by the split where it starts (none for the first), and shows the Track
-  view. The zoom window stays where it is: the track is no split to centre on. A stale `Track`, whose
+  view, whole: selecting the selected track again is the way out of a zoom. The zoom window stays
+  where it is: the track is no split to centre on. A stale `Track`, whose
   start split is gone, or one before the file opens, selects nothing.
   */
   function selectTrack(track: Track) {
@@ -808,6 +854,7 @@ export const useSplitStore = defineStore('split', () => {
     // The track already selected asks nothing: its pending splits stay.
     unlessItDiscards(() => {
       selection.value = { kind: 'track', startSplitId }
+      zoomedPart.value = null
       view.value = 'track'
     }, !isTrackSelected(track))
   }
@@ -950,24 +997,46 @@ export const useSplitStore = defineStore('split', () => {
     )
   }
 
-  // Places the Track view's mark, held inside the selected track like the Range view's in its range.
+  /*
+  Zooms the Track view in to the part of the track window the user dragged across. A part under 1 s
+  is refused, and so is the whole window, which is no change: a playing track plays on. The track
+  stays selected and its pending splits stay pending. A mark left outside goes, and a selected
+  pending split left outside is let go, so no key acts on a spot the user can't see.
+  */
+  function setTrackWindow(anchorSeconds: number, pointerSeconds: number) {
+    const whole = trackWindow.value
+    const span = trackSpan.value
+    if (whole === null || span === null) return
+    const part = partBetween(anchorSeconds, pointerSeconds, whole)
+    if (part === null) return
+    if (part.startSeconds === whole.startSeconds && part.endSeconds === whole.endSeconds) return
+    zoomedPart.value = { span, part }
+    if (trackMarkSeconds.value !== null && !isTimeWithin(trackMarkSeconds.value, part)) {
+      trackMarkSeconds.value = null
+    }
+    if (
+      selectedPendingSeconds.value !== null &&
+      !isTimeWithin(selectedPendingSeconds.value, part)
+    ) {
+      deselectPendingSplit()
+    }
+  }
+
+  // Places the Track view's mark, held inside the track window like the Range view's in its range.
   function placeTrackMark(seconds: number) {
-    const track = selectedTrack.value
-    if (track === null) return
-    trackMarkSeconds.value = Math.min(
-      Math.max(seconds, track.startSeconds),
-      track.startSeconds + track.lengthSeconds,
-    )
+    const shown = trackWindow.value
+    if (shown === null) return
+    trackMarkSeconds.value = Math.min(Math.max(seconds, shown.startSeconds), shown.endSeconds)
   }
 
   /*
-  A pending split at a time, on the 10 ms grid and with room (`hasRoomForPending`). `isSelected` says
+  A pending split at a time in the track window (`pendingPlaceAt`). `isSelected` says
   whether the new one becomes the selected one: at the mark it does, at the playhead it does not, so
   the user can tap along a playing track and every tap is taken.
   */
   function addPendingSplit(seconds: number, isSelected: boolean) {
-    const onGrid = snapToGrid(seconds)
-    if (!hasRoomForPending(onGrid)) return
+    const onGrid = pendingPlaceAt(seconds)
+    if (onGrid === null) return
     const list = pendingSeconds.value
     const index = list.findIndex((other) => other > onGrid)
     const at = index === -1 ? list.length : index
@@ -1238,6 +1307,7 @@ export const useSplitStore = defineStore('split', () => {
     range.value = null
     draggedOutRange.value = null
     markSeconds.value = null
+    zoomedPart.value = null
     trackMarkSeconds.value = null
     clearPending()
     closeQuestion()
@@ -1268,6 +1338,7 @@ export const useSplitStore = defineStore('split', () => {
     selectedSplit,
     selectedSplitIndex,
     selectedTrack,
+    trackWindow,
     zoomCentreSeconds,
     range,
     draggedOutRange,
@@ -1311,6 +1382,7 @@ export const useSplitStore = defineStore('split', () => {
     moveZoomTo,
     setRange,
     narrowRange,
+    setTrackWindow,
     placeMark,
     placeTrackMark,
     addPendingSplit,
