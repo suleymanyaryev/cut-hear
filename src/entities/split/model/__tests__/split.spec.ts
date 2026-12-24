@@ -172,6 +172,24 @@ function pendingTwo() {
   return store
 }
 
+// The range dragged out and narrowed twice: three stretches, the last on show.
+function narrowedTwice() {
+  const store = loadedStore()
+  store.setRange(10, 30)
+  store.narrowRange(12, 28)
+  store.narrowRange(15, 25)
+  return store
+}
+
+// The range narrowed once and track 2 zoomed once, with the Track view on show.
+function bothStepped() {
+  const store = zoomedStore()
+  store.setRange(10, 30)
+  store.narrowRange(12, 28)
+  store.showView('track')
+  return store
+}
+
 // A file opened with no split: the two gaps of `twoGaps`, 2 s to 5 s and 7 s to 9 s.
 function openTwoGaps() {
   const curve = twoGaps()
@@ -3587,6 +3605,249 @@ describe('the split store', () => {
       for (const trackWindow of seen)
         expect(trackWindow).toEqual({ startSeconds: 42, endSeconds: 60 })
       expect(seen.length).toBeGreaterThan(0)
+    })
+  })
+
+  describe('stepping back and forward', () => {
+    const FIRST = { startSeconds: 10, endSeconds: 30 }
+    const SECOND = { startSeconds: 12, endSeconds: 28 }
+    const THIRD = { startSeconds: 15, endSeconds: 25 }
+
+    describe('in the Range view', () => {
+      it('goes back one stretch at a time to the first range, and forward to the last drag', () => {
+        const store = narrowedTwice()
+
+        store.stepBack()
+        expect(store.range).toEqual(SECOND)
+        store.stepBack()
+        expect(store.range).toEqual(FIRST)
+        expect(store.stepBack()).toBe(false)
+        expect(store.range).toEqual(FIRST)
+
+        store.stepForward()
+        expect(store.range).toEqual(SECOND)
+        store.stepForward()
+        expect(store.range).toEqual(THIRD)
+        expect(store.stepForward()).toBe(false)
+        expect(store.range).toEqual(THIRD)
+      })
+
+      it('says whether each step is possible, and whether the view has any', () => {
+        const store = loadedStore()
+        const state = () => [store.canStepBack, store.canStepForward, store.hasSteps]
+        store.setRange(10, 30)
+        expect(state()).toEqual([false, false, false])
+
+        store.narrowRange(12, 28)
+        expect(state()).toEqual([true, false, true])
+        store.narrowRange(15, 25)
+        store.stepBack()
+        expect(state()).toEqual([true, true, true])
+        store.stepBack()
+        expect(state()).toEqual([false, true, true])
+      })
+
+      it('has no steps ahead after a new drag', () => {
+        const store = narrowedTwice()
+        store.stepBack()
+
+        store.narrowRange(20, 24)
+
+        expect(store.canStepForward).toBe(false)
+        store.stepBack()
+        expect(store.range).toEqual(SECOND)
+      })
+
+      it('keeps the steps ahead when a drag is refused', () => {
+        const store = narrowedTwice()
+        store.stepBack()
+
+        store.narrowRange(20, 20.5)
+        store.narrowRange(0, 60)
+
+        store.stepForward()
+        expect(store.range).toEqual(THIRD)
+      })
+
+      it('never goes back past a fresh range from the whole-file view', () => {
+        const store = narrowedTwice()
+
+        store.setRange(5, 40)
+
+        expect(store.hasSteps).toBe(false)
+        expect(store.stepBack()).toBe(false)
+        expect(store.range).toEqual({ startSeconds: 5, endSeconds: 40 })
+      })
+
+      it('keeps the mark on a step back, and drops it on a step forward that leaves it outside', () => {
+        const store = narrowedTwice()
+        store.placeMark(20)
+
+        store.stepBack()
+        expect(store.markSeconds).toBe(20)
+        store.stepForward()
+        expect(store.markSeconds).toBe(20)
+
+        store.stepBack()
+        store.placeMark(13)
+        store.stepForward()
+        expect(store.markSeconds).toBeNull()
+        store.stepBack()
+        expect(store.markSeconds).toBeNull()
+      })
+
+      it('is no edit', () => {
+        const store = narrowedTwice()
+
+        store.stepBack()
+
+        expect(store.editCount).toBe(0)
+        expect(store.view).toBe('range')
+      })
+    })
+
+    describe('in the Track view', () => {
+      const WHOLE = { startSeconds: 22, endSeconds: 42 }
+
+      it('goes back to the whole track, and forward again', () => {
+        const store = zoomedStore()
+        store.setTrackWindow(28, 33)
+
+        store.stepBack()
+        expect(store.trackWindow).toEqual({ startSeconds: 26, endSeconds: 36 })
+        store.stepBack()
+        expect(store.trackWindow).toEqual(WHOLE)
+        expect(store.stepBack()).toBe(false)
+        expect(store.selectedTrack?.number).toBe(2)
+
+        store.stepForward()
+        store.stepForward()
+        expect(store.trackWindow).toEqual({ startSeconds: 28, endSeconds: 33 })
+        expect(store.stepForward()).toBe(false)
+      })
+
+      it('has no step on a whole track that was never zoomed', () => {
+        const store = pendingStore()
+
+        expect(store.hasSteps).toBe(false)
+        expect(store.stepBack()).toBe(false)
+        expect(store.stepForward()).toBe(false)
+      })
+
+      it('brings nothing back that a zoom dropped', () => {
+        const store = pendingTwo()
+        store.setTrackWindow(31, 35)
+        expect(store.trackMarkSeconds).toBeNull()
+
+        store.stepBack()
+
+        expect(store.trackMarkSeconds).toBeNull()
+        expect(store.selectedPendingSplit).toBeNull()
+        expect(store.pendingSplits).toEqual([27, 36])
+      })
+
+      it('forward lets go of a mark and a selected pending split left outside, which stays pending', () => {
+        const store = pendingTwo()
+        store.setTrackWindow(28, 34)
+        store.stepBack()
+        store.placeTrackMark(40)
+        store.selectPendingSplit(36)
+
+        store.stepForward()
+
+        expect(store.trackMarkSeconds).toBeNull()
+        expect(store.selectedPendingSplit).toBeNull()
+        expect(store.pendingSplits).toEqual([27, 36])
+      })
+
+      it('keeps a mark and a selected pending split that stay on show, both ways', () => {
+        const store = pendingTwo()
+        store.setTrackWindow(28, 38)
+
+        store.stepBack()
+        store.stepForward()
+
+        expect(store.trackMarkSeconds).toBe(30)
+        expect(store.selectedPendingSplit).toBe(36)
+      })
+
+      it.each<[string, (store: ReturnType<typeof useSplitStore>) => void]>([
+        ['another track is selected', (store) => store.selectTrack(store.tracks[2]!)],
+        [
+          'the track is left and selected again',
+          (store) => {
+            store.selectTrack(store.tracks[2]!)
+            store.selectTrack(store.tracks[1]!)
+          },
+        ],
+        ['the same track is selected again', (store) => store.selectTrack(store.tracks[1]!)],
+        ['an end split moves', (store) => store.moveSplit(store.splits[1]!.id, 41)],
+        ['a removal merges it', (store) => store.removeTrack(store.tracks[0]!)],
+        ['the splits are cleared', (store) => store.clearSplits()],
+      ])('drops its steps when %s', (_, change) => {
+        const store = zoomedStore()
+
+        change(store)
+
+        expect(store.view).toBe('track')
+        expect(store.hasSteps).toBe(false)
+        expect(store.stepBack()).toBe(false)
+      })
+    })
+
+    describe('across the views', () => {
+      it('acts on the view on show and leaves the other one alone', () => {
+        const store = bothStepped()
+
+        store.showView('range')
+        store.stepBack()
+        expect(store.range).toEqual(FIRST)
+        expect(store.trackWindow).toEqual({ startSeconds: 26, endSeconds: 36 })
+
+        store.showView('track')
+        store.stepBack()
+        expect(store.trackWindow).toEqual({ startSeconds: 22, endSeconds: 42 })
+        expect(store.range).toEqual(FIRST)
+      })
+
+      it('keeps each view’s steps through a switch and back', () => {
+        const store = bothStepped()
+        store.stepBack()
+
+        store.showView('range')
+        expect([store.canStepBack, store.canStepForward]).toEqual([true, false])
+        store.showView('split')
+        store.showView('track')
+        expect([store.canStepBack, store.canStepForward]).toEqual([false, true])
+      })
+
+      it('does nothing in the Split view', () => {
+        const store = bothStepped()
+        store.showView('split')
+
+        expect([store.canStepBack, store.canStepForward, store.hasSteps]).toEqual([
+          false,
+          false,
+          false,
+        ])
+        expect(store.stepBack()).toBe(false)
+        expect(store.stepForward()).toBe(false)
+        expect(store.range).toEqual(SECOND)
+        expect(store.trackWindow).toEqual({ startSeconds: 26, endSeconds: 36 })
+      })
+
+      it('has no steps left after a reset', () => {
+        const store = bothStepped()
+        const curve = farGaps()
+
+        store.reset()
+        store.open(curve, timing(curve))
+
+        expect(store.range).toBeNull()
+        expect(store.hasSteps).toBe(false)
+        store.setRange(10, 30)
+        expect(store.hasSteps).toBe(false)
+      })
     })
   })
 

@@ -144,6 +144,24 @@ describe('SplitZoom', () => {
     setActivePinia(createPinia())
   })
 
+  it('leaves Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z alone, with steps in the other two views', () => {
+    const { split } = setup()
+    split.selectTrack(split.tracks[1]!)
+    split.setTrackWindow(30, 50)
+    split.setRange(10, 30)
+    split.narrowRange(15, 25)
+    split.showView('split')
+
+    for (const init of [{ key: 'z' }, { key: 'Z', shiftKey: true }]) {
+      const event = new KeyboardEvent('keydown', { ...init, metaKey: true, cancelable: true })
+      document.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+
+    expect(split.range).toEqual({ startSeconds: 15, endSeconds: 25 })
+    expect(split.trackWindow).toEqual({ startSeconds: 30, endSeconds: 50 })
+  })
+
   describe('the handle', () => {
     it('is a slider on the selected split, named by its number and valued by its time', () => {
       const { wrapper } = setup()

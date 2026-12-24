@@ -181,11 +181,26 @@ function measured(wrapper: ReturnType<typeof setup>['wrapper']) {
 }
 
 // The track window is 31 s to 41 s: 100 px a second.
-function setupZoomed(pendingSeconds: number[] = []) {
+async function setupZoomed(pendingSeconds: number[] = []) {
   const parts = setup()
   for (const seconds of pendingSeconds) parts.split.addPendingSplit(seconds, false)
   parts.split.setTrackWindow(31, 41)
+  await nextTick()
   return parts
+}
+
+// Cmd+Z, or with Shift Cmd+Shift+Z, pressed on the page.
+async function pressStep(init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', {
+    key: init.shiftKey ? 'Z' : 'z',
+    metaKey: true,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  })
+  document.dispatchEvent(event)
+  await nextTick()
+  return event
 }
 
 describe('TrackView', () => {
@@ -998,7 +1013,7 @@ describe('TrackView', () => {
 
   describe('zoomed in', () => {
     it('places the mark, and a pending split, at the time under the pointer', async () => {
-      const { split, wrapper } = setupZoomed()
+      const { split, wrapper } = await setupZoomed()
 
       await click(measured(wrapper), 250)
       await press({ key: 'Enter' })
@@ -1010,7 +1025,7 @@ describe('TrackView', () => {
 
     it('selects no pending split that is just off the view', async () => {
       // 30.98 s is 2 px left of the view's edge.
-      const { player, split, wrapper } = setupZoomed([30.98])
+      const { player, split, wrapper } = await setupZoomed([30.98])
       player.seek(36)
 
       await click(measured(wrapper), 1)
@@ -1020,11 +1035,75 @@ describe('TrackView', () => {
     })
 
     it('shows the next track whole on ]', async () => {
-      const { split } = setupZoomed()
+      const { split } = await setupZoomed()
 
       await press({ key: ']', code: 'BracketRight' })
 
       expect(split.trackWindow).toEqual({ startSeconds: 71.5, endSeconds: 100 })
+    })
+  })
+
+  describe('Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z', () => {
+    it('step back and forward, and are the view’s', async () => {
+      const { split, wrapper } = setup()
+      const whole = split.trackWindow
+      split.setTrackWindow(31, 41)
+
+      const back = await pressStep()
+      expect(split.trackWindow).toEqual(whole)
+      expect(back.defaultPrevented).toBe(true)
+
+      const forward = await pressStep({ shiftKey: true })
+      expect(split.trackWindow).toEqual({ startSeconds: 31, endSeconds: 41 })
+      expect(forward.defaultPrevented).toBe(true)
+      expect(wrapper.emitted('acted')).toHaveLength(2)
+    })
+
+    it('are left to the browser with no step to take', async () => {
+      const { wrapper } = setup()
+
+      const back = await pressStep()
+      const forward = await pressStep({ shiftKey: true })
+
+      expect(back.defaultPrevented).toBe(false)
+      expect(forward.defaultPrevented).toBe(false)
+      expect(wrapper.emitted('acted')).toBeUndefined()
+    })
+
+    // The band was drawn on the axis the step replaced, so letting go must not use it.
+    it('let go of a drag in progress, whose release then changes nothing', async () => {
+      const { split, player, wrapper } = setup()
+      const whole = split.trackWindow
+      split.setTrackWindow(31, 41)
+      const view = measured(wrapper)
+      await pointer(view, 'pointerdown', 300)
+      await pointer(view, 'pointermove', 700)
+
+      await pressStep()
+      await pointer(view, 'pointermove', 800)
+      await pointer(view, 'pointerup', 800)
+      const playhead = player.playheadSeconds()
+      await doubleClick(view, 800)
+
+      expect(split.trackWindow).toEqual(whole)
+      expect(split.canStepForward).toBe(true)
+      expect(player.playheadSeconds()).toBe(playhead)
+    })
+
+    it('let go of the playhead when it is being dragged, which stays where it is', async () => {
+      const { split, player, wrapper } = setup()
+      split.setTrackWindow(31, 41)
+      const view = measured(wrapper)
+      await pointer(view, 'pointerdown', 2)
+      await pointer(view, 'pointermove', 502)
+      const playhead = player.playheadSeconds()
+
+      await pressStep()
+      await pointer(view, 'pointermove', 900)
+      await pointer(view, 'pointerup', 900)
+
+      expect(playhead).toBeGreaterThan(split.trackWindow!.startSeconds)
+      expect(player.playheadSeconds()).toBe(playhead)
     })
   })
 

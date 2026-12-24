@@ -89,7 +89,8 @@ windows are held, the playing one and the one ahead.
 
 The range and the track each keep their own resting place, which is the stretch's start for a new
 stretch and after it has ended, and is tied to its stretch, so a view of another range or track
-never draws it. A stretch narrowed to a part of itself keeps the place when the part holds it. A
+never draws it. A stretch narrowed to a part of itself, or stepped back or forward, keeps the place
+when the stretch then on show holds it. A
 subject's place stays while another plays and while another view is shown. A playhead moved before a
 stretch's first play is kept, and it moves without a new decode inside the window: `seek` sets
 `currentTime` while the stretch plays and the resting place otherwise (which the next play, or a
@@ -854,28 +855,33 @@ export const usePlayerStore = defineStore('player', () => {
   }
 
   /*
-  The subject's stretch became a part of itself, or the whole track again (`next`). The sound ends,
-  and the playhead stays where it is when `next` holds it, so the user keeps their place while
-  looking closer; otherwise it goes to the start of `next`, which having no place means.
+  The subject's stretch became a part of itself, or a wider one that holds it (`next`): a drag or a
+  step. The sound ends, and the playhead stays where it is when `next` holds it, so the user keeps
+  their place while looking closer or stepping back; otherwise it goes to the start of `next`, which
+  having no place means. A playhead with no place is drawn at the old stretch's start
+  (`previousStart`), so that is where it is.
   */
-  function narrowStretch(next: Stretch) {
+  function reshapeStretch(next: Stretch, previousStart: number) {
     endStretchOf(next.subject)
-    const seconds = restingPlaces[next.subject].value?.seconds
-    if (seconds !== undefined && isTimeWithin(seconds, next)) restStretchAt(next, seconds)
+    const seconds = restingPlaces[next.subject].value?.seconds ?? previousStart
+    if (isTimeWithin(seconds, next)) restStretchAt(next, seconds)
     else restingPlaces[next.subject].value = null
   }
 
   /*
   A fresh range from the whole-file view, or none, ends the range: the playhead is back at the new
-  range's start. A range narrowed in the Range view is still the one that was dragged out, so its
-  playhead can stay. Sync, like the watch above, so a clip that arrives right after finds its press
+  range's start. A range narrowed or stepped in the Range view is still the one that was dragged out,
+  so its playhead can stay. Sync, like the watch above, so a clip that arrives right after finds its press
   gone.
   */
   watch(
     () => [splitStore.range, splitStore.draggedOutRange] as const,
-    ([range, draggedOut], [, previousDraggedOut]) => {
-      if (range === null || draggedOut !== previousDraggedOut) resetStretch('range')
-      else narrowStretch({ ...range, subject: 'range' })
+    ([range, draggedOut], [previousRange, previousDraggedOut]) => {
+      if (range === null || previousRange === null || draggedOut !== previousDraggedOut) {
+        resetStretch('range')
+      } else {
+        reshapeStretch({ ...range, subject: 'range' }, previousRange.startSeconds)
+      }
     },
     { flush: 'sync' },
   )
@@ -898,10 +904,13 @@ export const usePlayerStore = defineStore('player', () => {
       () => splitStore.trackWindow?.startSeconds,
       () => splitStore.trackWindow?.endSeconds,
     ],
-    ([track], [previousTrack]) => {
+    ([track], [previousTrack, previousStart]) => {
       const { trackWindow } = splitStore
-      if (trackWindow === null || track !== previousTrack) resetStretch('track')
-      else narrowStretch({ ...trackWindow, subject: 'track' })
+      if (trackWindow === null || previousStart === undefined || track !== previousTrack) {
+        resetStretch('track')
+      } else {
+        reshapeStretch({ ...trackWindow, subject: 'track' }, previousStart)
+      }
     },
     { flush: 'sync' },
   )

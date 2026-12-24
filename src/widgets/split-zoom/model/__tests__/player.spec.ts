@@ -1844,6 +1844,73 @@ describe('the player store', () => {
       })
     })
 
+    describe('stepping back and forward', () => {
+      it('stops the sound, and the next press decodes the stretch stepped to', async () => {
+        const { player, split } = setUpRange()
+        split.narrowRange(14, 24)
+        player.toggle()
+        await flush()
+        // 6 s into the clip of 14 s to 24 s.
+        audio().currentTime = 6
+
+        split.stepBack()
+
+        expect(player.status).toBe('idle')
+        expect(player.playheadSeconds()).toBe(20)
+
+        player.toggle()
+        await flush()
+        expect(clip).toHaveBeenLastCalledWith(10, 20)
+        expect(audio().currentTime).toBe(10)
+
+        split.stepForward()
+        expect(player.status).toBe('idle')
+        expect(player.playheadSeconds()).toBe(20)
+      })
+
+      it('back leaves a playhead that was never moved where it is drawn, not at the wider start', () => {
+        const { player, split } = setUpRange()
+        split.narrowRange(15, 25)
+        expect(player.playheadSeconds()).toBe(15)
+
+        split.stepBack()
+
+        expect(player.playheadSeconds()).toBe(15)
+      })
+
+      it('forward takes a playhead left outside to the start', () => {
+        const { player, split } = setUpRange()
+        split.narrowRange(15, 25)
+        split.stepBack()
+        player.seek(28)
+
+        split.stepForward()
+
+        expect(player.playheadSeconds()).toBe(15)
+      })
+
+      it('plays on when there is no step to take', async () => {
+        const { player, split } = await playingRange()
+
+        split.stepBack()
+        split.stepForward()
+
+        expect(player.status).toBe('playing')
+      })
+
+      it('drops a decode still on its way for the stretch left', async () => {
+        const { player, split } = setUpRange()
+        split.narrowRange(15, 25)
+        player.toggle()
+
+        split.stepBack()
+        await flush()
+
+        expect(player.status).toBe('idle')
+        expect(play).not.toHaveBeenCalled()
+      })
+    })
+
     it('lets go of the decoded range when the range is cleared', async () => {
       const { player, split } = await playingRange()
 
@@ -2012,6 +2079,35 @@ describe('the player store', () => {
         split.setTrackWindow(0, 60)
 
         expect(player.status).toBe('playing')
+      })
+
+      it('stops on a step, which keeps the playhead back to the whole track and forward again', async () => {
+        const { player, split } = setUpTrack()
+        split.setTrackWindow(26, 36)
+        player.toggle()
+        await flush()
+
+        split.stepBack()
+        expect(player.status).toBe('idle')
+        expect(player.extent).toEqual({ startSeconds: 22, endSeconds: 42 })
+        expect(player.playheadSeconds()).toBe(26)
+
+        split.stepForward()
+        expect(player.playheadSeconds()).toBe(26)
+
+        split.stepBack()
+        player.seek(40)
+        split.stepForward()
+        expect(player.playheadSeconds()).toBe(26)
+      })
+
+      it('leaves a playhead that was never moved in place on a step back', () => {
+        const { player, split } = setUpTrack()
+        split.setTrackWindow(26, 36)
+
+        split.stepBack()
+
+        expect(player.playheadSeconds()).toBe(26)
       })
 
       it('plays on when a split is added in another track', async () => {

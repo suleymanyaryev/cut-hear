@@ -21,7 +21,8 @@ The part is held to the stretch on show, so it only gets smaller. And a drag tha
 no click: the user meant to look closer, so it must not leave a mark behind.
 
 The view asks its own hits first (the playhead) and hands on only the presses that are left. It asks
-`isDragKeyActedOn` before its other keys, so Escape first lets go of a drag. And it asks
+`isDragKeyActedOn` before its other keys, so Escape first lets go of a drag, and calls `letGo` when
+another stretch comes on show, since the press was made on the old one. And it asks
 `endedInDrag` before it acts on a double-click: a click with a drag from the same spot right after it
 is a double-click to the browser, though the user made none.
 */
@@ -66,11 +67,16 @@ export function useStretchDrag({ extent, width, show, click }: StretchDragSource
     drag.cancelPress()
   }
 
-  // Escape lets go of a press or a drag; with none it is not the drag's key.
-  function isDragKeyActedOn(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || !drag.cancelPress()) return false
+  // Lets go of a press or a drag, whose release then does nothing. Whether there was one.
+  function letGo() {
+    if (!drag.cancelPress()) return false
     isLastPressDrag = true
     return true
+  }
+
+  // Escape lets go of a press or a drag; with none it is not the drag's key.
+  function isDragKeyActedOn(event: KeyboardEvent) {
+    return event.key === 'Escape' && letGo()
   }
 
   return {
@@ -80,6 +86,7 @@ export function useStretchDrag({ extent, width, show, click }: StretchDragSource
     onPointerUp: drag.onPointerUp,
     onPointerCancel: drag.onPointerCancel,
     forgetPress,
+    letGo,
     isDragKeyActedOn,
     endedInDrag: () => isLastPressDrag,
   }

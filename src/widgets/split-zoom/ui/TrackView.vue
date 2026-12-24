@@ -63,7 +63,8 @@ The pending splits (GLOSSARY.md) of the track that lie in the window are drawn o
 in a look nothing else has (`shared/lib/canvas/draw-pending-splits.ts`), the selected one heavier.
 The view is a slider on the playhead and takes the page's keys, wherever the focus is: Left and
 Right move it 1 s, with Shift 10 s, Space plays or pauses the track, as the panel's button does, and
-Home takes the playhead back to the window's start. Enter adds a pending split at the mark and
+Home takes the playhead back to the window's start. Ctrl/Cmd+Z steps back to the track window before
+the last drag and Ctrl/Cmd+Shift+Z forward again, and a step lets go of a drag in progress. Enter adds a pending split at the mark and
 selects it; Shift+Enter adds one where the playhead is, without selecting it, so a tap along a
 playing track is always taken. Delete and Backspace delete the selected pending split and Escape,
 with no drag to cancel, deselects it; with none selected those keys are left alone, since removing a
@@ -214,7 +215,12 @@ const {
   },
 })
 // Another track, a zoom or a moved end split stretches the view anew under a still pointer.
-watch([() => player.extent?.startSeconds, () => player.extent?.endSeconds], followReadout)
+watch([() => player.extent?.startSeconds, () => player.extent?.endSeconds], () => {
+  // A step during a drag: the pointer took hold of a spot on the old stretch, so both drags end.
+  playheadDrag.onPointerEnd()
+  stretchDrag.letGo()
+  followReadout()
+})
 
 // Both drags and the readout follow the pointer.
 function onPointerMove(event: PointerEvent) {

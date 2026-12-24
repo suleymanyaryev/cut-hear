@@ -37,6 +37,7 @@ import type { TrackMatch } from '../lib/match-words.ts'
 import { defaultTrackName } from '../lib/default-track-name.ts'
 import { isTimeWithin, partBetween, rangeBetween, type TimeRange } from '../lib/range-between.ts'
 import { roundToTenth } from '../lib/round-to-tenth.ts'
+import { stepped, stepsFrom, stretchOnShow, withStretch, type Steps } from '../lib/steps.ts'
 import { trackExtent } from '../lib/track-extent.ts'
 import { useEditLedger } from './edit-ledger.ts'
 import { useMatches, type TrackEnds } from './matches.ts'
@@ -186,6 +187,11 @@ The track window (GLOSSARY.md) is the part of the selected track the Track view 
 of it, until a drag in that view zooms in (`setTrackWindow`). What the user sees, hears, marks or
 adds a pending split at is held to it. What belongs to the track, its name, its ends, its matches,
 its room for pending splits and applying them, is not. It is dropped with its track.
+
+Both the range and the track window are the stretch on show in a list of steps (GLOSSARY.md: Step,
+`lib/steps.ts`), one list for each of the two views. Each drag adds a step, and `stepBack` and
+`stepForward` walk the list of the view on show. The range's list starts over with a fresh range from
+the whole-file view, the track's with its track window.
 */
 export const useSplitStore = defineStore('split', () => {
   const curve = shallowRef<Float32Array | null>(null)
@@ -230,12 +236,15 @@ export const useSplitStore = defineStore('split', () => {
   const selection = ref<Selection>(null)
   // With nothing to centre on, the window starts at 0:00.
   const zoomCentreSeconds = ref(ZOOM_WINDOW_SECONDS / 2)
-  const range = ref<TimeRange | null>(null)
+  // The Range view's steps, or null with no range. The range is the one on show, never a copy of it.
+  const rangeSteps = shallowRef<Steps | null>(null)
+  const range = computed(() => (rangeSteps.value === null ? null : stretchOnShow(rangeSteps.value)))
   /*
-  The range as it was dragged out on the whole-file view, before any narrowing. The player tells by
-  it a fresh range, where the playhead starts over, from a narrowed one, where it can stay.
+  The range as it was dragged out on the whole-file view: the first step, the same object for as long
+  as its steps last. The player tells by it a fresh range, where the playhead starts over, from a
+  narrowed one or a step, where it can stay.
   */
-  const draggedOutRange = ref<TimeRange | null>(null)
+  const draggedOutRange = computed(() => rangeSteps.value?.stretches[0] ?? null)
   // The spot in the range where "Add split" puts a split (GLOSSARY.md), or none.
   const markSeconds = ref<number | null>(null)
   // The Track view's own mark, inside the track window, or none (see `trackSpan` below).
@@ -396,21 +405,40 @@ export const useSplitStore = defineStore('split', () => {
       : `${track.startSplit?.id ?? 'first'}/${track.startSeconds}/${track.startSeconds + track.lengthSeconds}`
   })
   /*
-  The part of the selected track the user zoomed in to, or null while the track is shown whole, with
-  the span of the track it was made for.
+  The Track view's steps since the user first zoomed in, with the span of the track they were made
+  for, or null while there are none.
   */
-  const zoomedPart = shallowRef<{ span: string; part: TimeRange } | null>(null)
+  const zoomSteps = shallowRef<{ span: string; steps: Steps } | null>(null)
   /*
-  The track window. The watch below drops the zoomed part when the track changes, but other sync
-  watchers, the player's, can run before it does. Comparing the spans here means none of them ever
-  reads a part of a track that is gone.
+  The Track view's steps, the first being the whole selected track. The watch below drops the zoom
+  steps when the track changes, but other sync watchers, the player's, can run before it does.
+  Comparing the spans here means none of them ever reads a step of a track that is gone.
   */
-  const trackWindow = computed<TimeRange | null>(() => {
+  const trackSteps = computed<Steps | null>(() => {
     const track = selectedTrack.value
     if (track === null) return null
-    const zoomed = zoomedPart.value
-    return zoomed !== null && zoomed.span === trackSpan.value ? zoomed.part : trackExtent(track)
+    const zoomed = zoomSteps.value
+    return zoomed !== null && zoomed.span === trackSpan.value
+      ? zoomed.steps
+      : stepsFrom(trackExtent(track))
   })
+  const trackWindow = computed(() =>
+    trackSteps.value === null ? null : stretchOnShow(trackSteps.value),
+  )
+
+  // The steps of the view on show: the Split view has none.
+  const stepsOnShow = computed(() => {
+    if (view.value === 'split') return null
+    return view.value === 'range' ? rangeSteps.value : trackSteps.value
+  })
+  // The steps once stepped, or null when there is no step that way: also whether the user can step.
+  const steppedBack = computed(() => stepsOnShow.value && stepped(stepsOnShow.value, -1))
+  const steppedForward = computed(() => stepsOnShow.value && stepped(stepsOnShow.value, 1))
+  const canStepBack = computed(() => steppedBack.value !== null)
+  const canStepForward = computed(() => steppedForward.value !== null)
+  // Whether the view on show has any step besides the stretch it is on, in either direction.
+  const hasSteps = computed(() => canStepBack.value || canStepForward.value)
+
   function clearPending() {
     pendingSeconds.value = []
     selectedPendingSeconds.value = null
@@ -419,7 +447,7 @@ export const useSplitStore = defineStore('split', () => {
   watch(
     trackSpan,
     () => {
-      zoomedPart.value = null
+      zoomSteps.value = null
       trackMarkSeconds.value = null
       clearPending()
     },
@@ -608,7 +636,7 @@ export const useSplitStore = defineStore('split', () => {
     firstTrackInclusion.value = 'included'
     ledger.clear()
     matches.drop()
-    zoomedPart.value = null
+    zoomSteps.value = null
     trackMarkSeconds.value = null
     clearPending()
     // The first track starts with the file, so it is keyed by no split and exists with none.
@@ -854,7 +882,7 @@ export const useSplitStore = defineStore('split', () => {
     // The track already selected asks nothing: its pending splits stay.
     unlessItDiscards(() => {
       selection.value = { kind: 'track', startSplitId }
-      zoomedPart.value = null
+      zoomSteps.value = null
       view.value = 'track'
     }, !isTrackSelected(track))
   }
@@ -963,8 +991,8 @@ export const useSplitStore = defineStore('split', () => {
     if (timing.value === null) return false
     const made = rangeBetween(anchorSeconds, pointerSeconds, timing.value.durationSeconds)
     if (made === null) return false
-    draggedOutRange.value = made
-    range.value = made
+    // A list of its own, so stepping back never leads to a range from before this one.
+    rangeSteps.value = stepsFrom(made)
     // A mark belongs to the range it was placed in.
     markSeconds.value = null
     view.value = 'range'
@@ -974,18 +1002,23 @@ export const useSplitStore = defineStore('split', () => {
   /*
   Narrows the range to the part of it the user dragged across in the Range view. A part under 1 s is
   refused, and so is the whole range, which is no change: a playing range plays on. The mark goes
-  when it is left outside, so "Add split" never acts on a spot the user cannot see.
+  when it is left outside.
   */
   function narrowRange(anchorSeconds: number, pointerSeconds: number) {
+    const steps = rangeSteps.value
     const whole = range.value
-    if (whole === null) return
+    if (steps === null || whole === null) return
     const part = partBetween(anchorSeconds, pointerSeconds, whole)
     if (part === null) return
     if (part.startSeconds === whole.startSeconds && part.endSeconds === whole.endSeconds) return
-    range.value = part
-    if (markSeconds.value !== null && !isTimeWithin(markSeconds.value, part)) {
-      markSeconds.value = null
-    }
+    rangeSteps.value = withStretch(steps, part)
+    letGoOutsideRange()
+  }
+
+  // Drops a mark the range has left outside, so "Add split" never acts on a spot off the view.
+  function letGoOutsideRange() {
+    if (range.value === null || markSeconds.value === null) return
+    if (!isTimeWithin(markSeconds.value, range.value)) markSeconds.value = null
   }
 
   // Places the mark, held inside the range: a split is never added outside the stretch on show.
@@ -1001,25 +1034,61 @@ export const useSplitStore = defineStore('split', () => {
   Zooms the Track view in to the part of the track window the user dragged across. A part under 1 s
   is refused, and so is the whole window, which is no change: a playing track plays on. The track
   stays selected and its pending splits stay pending. A mark left outside goes, and a selected
-  pending split left outside is let go, so no key acts on a spot the user can't see.
+  pending split left outside is let go.
   */
   function setTrackWindow(anchorSeconds: number, pointerSeconds: number) {
+    const steps = trackSteps.value
     const whole = trackWindow.value
     const span = trackSpan.value
-    if (whole === null || span === null) return
+    if (steps === null || whole === null || span === null) return
     const part = partBetween(anchorSeconds, pointerSeconds, whole)
     if (part === null) return
     if (part.startSeconds === whole.startSeconds && part.endSeconds === whole.endSeconds) return
-    zoomedPart.value = { span, part }
-    if (trackMarkSeconds.value !== null && !isTimeWithin(trackMarkSeconds.value, part)) {
+    zoomSteps.value = { span, steps: withStretch(steps, part) }
+    letGoOutsideTrackWindow()
+  }
+
+  /*
+  Drops a mark the track window has left outside and lets go of a selected pending split there, so no
+  key acts on a spot off the view.
+  */
+  function letGoOutsideTrackWindow() {
+    const shown = trackWindow.value
+    if (shown === null) return
+    if (trackMarkSeconds.value !== null && !isTimeWithin(trackMarkSeconds.value, shown)) {
       trackMarkSeconds.value = null
     }
     if (
       selectedPendingSeconds.value !== null &&
-      !isTimeWithin(selectedPendingSeconds.value, part)
+      !isTimeWithin(selectedPendingSeconds.value, shown)
     ) {
       deselectPendingSplit()
     }
+  }
+
+  // Puts the steps on show in the list of the view on show; false when there is no step to take.
+  function showSteps(next: Steps | null) {
+    if (next === null) return false
+    if (view.value === 'range') rangeSteps.value = next
+    else if (trackSpan.value !== null) zoomSteps.value = { span: trackSpan.value, steps: next }
+    return true
+  }
+
+  /*
+  Shows the stretch the view on show had before the last drag, down to its first one. Whether it
+  stepped. It holds the stretch it leaves, so nothing falls outside, and nothing a drag dropped
+  comes back: a step is about what is shown, not about the user's marks.
+  */
+  function stepBack() {
+    return showSteps(steppedBack.value)
+  }
+
+  // Shows the stretch the last step back left. Whether it stepped. It leaves things outside as a drag does.
+  function stepForward() {
+    if (!showSteps(steppedForward.value)) return false
+    if (view.value === 'range') letGoOutsideRange()
+    else letGoOutsideTrackWindow()
+    return true
   }
 
   // Places the Track view's mark, held inside the track window like the Range view's in its range.
@@ -1304,10 +1373,9 @@ export const useSplitStore = defineStore('split', () => {
     matches.drop()
     selection.value = null
     zoomCentreSeconds.value = ZOOM_WINDOW_SECONDS / 2
-    range.value = null
-    draggedOutRange.value = null
+    rangeSteps.value = null
     markSeconds.value = null
-    zoomedPart.value = null
+    zoomSteps.value = null
     trackMarkSeconds.value = null
     clearPending()
     closeQuestion()
@@ -1342,6 +1410,9 @@ export const useSplitStore = defineStore('split', () => {
     zoomCentreSeconds,
     range,
     draggedOutRange,
+    canStepBack,
+    canStepForward,
+    hasSteps,
     markSeconds,
     trackMarkSeconds,
     selectedTrackEndSplits,
@@ -1383,6 +1454,8 @@ export const useSplitStore = defineStore('split', () => {
     setRange,
     narrowRange,
     setTrackWindow,
+    stepBack,
+    stepForward,
     placeMark,
     placeTrackMark,
     addPendingSplit,

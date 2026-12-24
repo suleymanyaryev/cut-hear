@@ -54,7 +54,8 @@ split's line, selects that split and opens the Split view (`onPointerDown` and `
 the order, and `lib/use-playhead-drag.ts` the drag, with the playhead's pause and resume). The view
 is a slider on the playhead and takes the page's keys, wherever the focus is: Left and Right move
 the playhead 1 s, with Shift 10 s, as in the Track view (`lib/use-stretch-keys.ts` has them, with
-Space and Home), and the mark has no keys. Enter adds a split at the mark and Shift+Enter one where
+Space and Home), and the mark has no keys. Ctrl/Cmd+Z steps back to the range before the last drag and
+Ctrl/Cmd+Shift+Z forward again, and a step lets go of a drag in progress. Enter adds a split at the mark and Shift+Enter one where
 the playhead is, so a split can be put where it is heard while the range plays, and neither stops
 the sound or leaves the view. Space plays or pauses the range, as the panel's button does, and Home
 takes the playhead back to the range's start. A held Space, Enter or Shift+Enter is ignored, so it
@@ -184,7 +185,12 @@ const {
   },
 })
 // Another range stretches the view anew under a still pointer.
-watch([() => player.extent?.startSeconds, () => player.extent?.endSeconds], followReadout)
+watch([() => player.extent?.startSeconds, () => player.extent?.endSeconds], () => {
+  // A step during a drag: the pointer took hold of a spot on the old stretch, so both drags end.
+  playheadDrag.onPointerEnd()
+  stretchDrag.letGo()
+  followReadout()
+})
 
 // Both drags and the readout follow the pointer.
 function onPointerMove(event: PointerEvent) {
