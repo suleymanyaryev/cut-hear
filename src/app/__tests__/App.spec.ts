@@ -273,7 +273,12 @@ describe('App', () => {
       expect(button.exists()).toBe(true)
       await button.trigger('focus')
 
-      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Keyboard shortcuts (?)')
+      // Reka loads the tooltip's content with the first one shown, so it can come a moment later.
+      await vi.waitFor(() => {
+        expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+          'Keyboard shortcuts (?)',
+        )
+      })
       wrapper.unmount()
     })
 

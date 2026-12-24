@@ -2,7 +2,6 @@
 import { useTemplateRef, watch } from 'vue'
 
 import { useSourceFileStore } from '@/entities/source-file/model/source-file.ts'
-import { ZOOM_WINDOW_SECONDS } from '@/entities/split/config/zoom-window.ts'
 import { rangeBetween } from '@/entities/split/lib/range-between.ts'
 import { useSplitStore } from '@/entities/split/model/split.ts'
 import { mergePeaks } from '@/shared/lib/audio/merge-peaks.ts'
@@ -10,39 +9,24 @@ import { CANVAS_FONT } from '@/shared/lib/canvas/canvas-text.ts'
 import { drawConfidenceMarks } from '@/shared/lib/canvas/draw-confidence-marks.ts'
 import { drawLands, drawSplitLines } from '@/shared/lib/canvas/draw-lands-and-splits.ts'
 import { BAR_PITCH, drawPeakBars } from '@/shared/lib/canvas/draw-peak-bars.ts'
+import { drawRangeOverlay } from '@/shared/lib/canvas/draw-range-overlay.ts'
 import { hitTestSplit } from '@/shared/lib/canvas/hit-test-split.ts'
 import { landSpans } from '@/shared/lib/canvas/land-spans.ts'
 import { prepareCanvas } from '@/shared/lib/canvas/prepare-canvas.ts'
 import { timeToX, xToTime } from '@/shared/lib/canvas/time-axis.ts'
 import { useCanvasRedraw } from '@/shared/lib/canvas/use-canvas-redraw.ts'
+import { useRangeDrag } from '@/shared/lib/canvas/use-range-drag.ts'
 import { CHIP_DIAMETER, placeSplitNumbers } from '../lib/place-split-numbers.ts'
-import { useRangeDrag } from '../lib/use-range-drag.ts'
-import { zoomOutline } from '../lib/zoom-outline.ts'
+import { shownOutline } from '../lib/zoom-outline.ts'
 
 // DESIGN.md: a 22 px band above the waveform carries the split numbers.
 const NUMBER_BAND_HEIGHT = 22
 // DESIGN.md: the zoom window's outline is 1.5 px, in ink.
 const OUTLINE_WIDTH = 1.5
-// The range's overlay is ink at about 10 % with 1 px edges (DESIGN.md).
-const RANGE_FILL_ALPHA = 0.1
-const RANGE_EDGE_WIDTH = 1
 
 const sourceFile = useSourceFileStore()
 const split = useSplitStore()
 const canvas = useTemplateRef('canvas')
-
-// The horizontal extent of what the panel shows, or null when the outline is the range's alone.
-function shownOutline(duration: number, width: number) {
-  if (split.view === 'split') {
-    return zoomOutline(split.zoomCentreSeconds, ZOOM_WINDOW_SECONDS, duration, width)
-  }
-  const track = split.view === 'track' ? split.selectedTrack : null
-  if (track === null) return null
-  return {
-    left: timeToX(track.startSeconds, duration, width),
-    right: timeToX(track.startSeconds + track.lengthSeconds, duration, width),
-  }
-}
 
 function draw() {
   const peaks = sourceFile.peaks
@@ -74,14 +58,11 @@ function draw() {
   // The range under the split lines, so the splits inside it stay readable; the live one while dragging.
   const shownRange = liveRange.value ?? split.range
   if (shownRange !== null) {
-    const rangeLeft = timeToX(shownRange.startSeconds, duration, width)
-    const rangeRight = timeToX(shownRange.endSeconds, duration, width)
-    context.fillStyle = style.getPropertyValue('--color-ink')
-    context.globalAlpha = RANGE_FILL_ALPHA
-    context.fillRect(rangeLeft, waveTop, rangeRight - rangeLeft, waveHeight)
-    context.globalAlpha = 1
-    context.fillRect(rangeLeft - RANGE_EDGE_WIDTH / 2, waveTop, RANGE_EDGE_WIDTH, waveHeight)
-    context.fillRect(rangeRight - RANGE_EDGE_WIDTH / 2, waveTop, RANGE_EDGE_WIDTH, waveHeight)
+    const extent = {
+      left: timeToX(shownRange.startSeconds, duration, width),
+      right: timeToX(shownRange.endSeconds, duration, width),
+    }
+    drawRangeOverlay(context, extent, style.getPropertyValue('--color-ink'), waveTop, waveHeight)
   }
 
   const splitColor = style.getPropertyValue('--color-split')
@@ -92,10 +73,10 @@ function draw() {
 
   /*
   The stretch the panel shows, outlined inside the wave area so the stroke is not cut off: the zoom
-  window in the zoom view, the selected track in the Track view. While the Range view is shown the
+  window in the zoom view, the track window in the Track view. While the Range view is shown the
   range's overlay is the only outline.
   */
-  const shown = shownOutline(duration, width)
+  const shown = shownOutline(split, duration, width)
   if (shown !== null) {
     context.strokeStyle = style.getPropertyValue('--color-ink')
     context.lineWidth = OUTLINE_WIDTH
@@ -185,8 +166,8 @@ watch(
     split.selectedSplit?.id,
     split.zoomCentreSeconds,
     split.view,
-    split.selectedTrack?.startSeconds,
-    split.selectedTrack?.lengthSeconds,
+    split.trackWindow?.startSeconds,
+    split.trackWindow?.endSeconds,
     split.range,
     liveRange.value,
   ],

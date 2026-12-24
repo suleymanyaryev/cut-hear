@@ -52,6 +52,10 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
     title: 'Track view',
     rows: [
       { input: 'Click', does: 'Place the mark, the dashed line' },
+      {
+        input: 'Drag across the track',
+        does: 'Zoom in to that part, 1 s or longer (Escape cancels)',
+      },
       { input: 'Double-click', does: 'Move the playhead there' },
       {
         input: 'Double-click an end split’s line',
@@ -79,6 +83,11 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
       },
       { input: 'Space', does: 'Play or pause the track' },
       { input: 'Home', does: 'Go back to the track’s start' },
+      {
+        input: 'Ctrl/Cmd+Z',
+        does: 'Step back to what the view showed before the last drag',
+      },
+      { input: 'Ctrl/Cmd+Shift+Z', does: 'Step forward again' },
       { input: 'X', does: 'Leave the track out of the export, or bring it back' },
       {
         input: 'C',
@@ -91,6 +100,10 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
     title: 'Range view',
     rows: [
       { input: 'Click', does: 'Place the mark, the dashed line' },
+      {
+        input: 'Drag across the range',
+        does: 'Narrow the range to that part, 1 s or longer (Escape cancels)',
+      },
       { input: 'Double-click', does: 'Move the playhead there' },
       {
         input: 'Double-click a split’s line',
@@ -108,6 +121,11 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
       },
       { input: 'Space', does: 'Play or pause the range' },
       { input: 'Home', does: 'Go back to the range’s start' },
+      {
+        input: 'Ctrl/Cmd+Z',
+        does: 'Step back to what the view showed before the last drag',
+      },
+      { input: 'Ctrl/Cmd+Shift+Z', does: 'Step forward again' },
     ],
   },
   {

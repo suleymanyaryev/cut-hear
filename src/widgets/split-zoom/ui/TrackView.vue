@@ -2,6 +2,7 @@
 import { useTemplateRef, watch } from 'vue'
 
 import { useSourceFileStore } from '@/entities/source-file/model/source-file.ts'
+import { isTimeWithin } from '@/entities/split/lib/range-between.ts'
 import { useSplitStore } from '@/entities/split/model/split.ts'
 import { hitTestSplit } from '@/shared/lib/canvas/hit-test-split.ts'
 import { drawConfidenceMarks } from '@/shared/lib/canvas/draw-confidence-marks.ts'
@@ -19,14 +20,15 @@ import { useCanvasRedraw } from '@/shared/lib/canvas/use-canvas-redraw.ts'
 import { zoomXToTime } from '@/shared/lib/canvas/zoom-axis.ts'
 import { usePageKeys } from '@/shared/lib/keyboard/use-page-keys.ts'
 import { formatHundredths } from '@/shared/lib/time/format-hundredths.ts'
+import { bracketKeyDirection } from '../lib/bracket-key.ts'
+import { drawLivePart } from '../lib/draw-live-part.ts'
 import { createSpectrogramStrip } from '../lib/draw-spectrogram-strip.ts'
 import { pointerX } from '../lib/pointer-x.ts'
-import { stepOfKey } from '../lib/step-of-key.ts'
 import { stretchAxis } from '../lib/stretch-axis.ts'
-import { usePlayheadDrag } from '../lib/use-playhead-drag.ts'
 import { usePlayheadSlider } from '../lib/use-playhead-slider.ts'
 import { useSpectrogramReadout } from '../lib/use-spectrogram-readout.ts'
 import { useStretchKeys } from '../lib/use-stretch-keys.ts'
+import { useStretchPointer } from '../lib/use-stretch-pointer.ts'
 import { zoomBars } from '../lib/zoom-bars.ts'
 import { landSpansInWindow } from '../lib/zoom-spans.ts'
 import { zoomLayout } from '../lib/zoom-layout.ts'
@@ -35,43 +37,46 @@ import PlayerFailure from './PlayerFailure.vue'
 import SpectrogramReadout from './SpectrogramReadout.vue'
 
 /*
-The Track view (GLOSSARY.md): the selected track stretched across the canvas whatever its
-length, in the zoom view's place and at its height, so the page does not jump when the panel
-switches. Like the Range view it draws the peaks the whole-file view already holds, merged over the
-track's buckets, with the lands and the split lines that fall inside the track on the same axis: its
-two end splits sit on the edges, and a track has no split inside it. Under the waveform, as tall
-as it, is the spectrogram strip, each pixel keeping each band's loudest value over its time
-(`lib/draw-spectrogram-strip.ts`); the split lines, the pending splits, the mark and the playhead
-cross it, and the lands stay on the waveform. No split is moved or added
-here, and one is selected only by a double-click on an end split's line.
+The Track view (GLOSSARY.md): the track window, the selected track or the part of it the user zoomed
+in to, stretched across the canvas whatever its length, in the zoom view's place and at its height,
+so the page does not jump when the panel switches. Like the Range view it draws the peaks the
+whole-file view already holds, merged over the window's buckets, with the lands and the split lines
+that fall inside it on the same axis: a whole track's two end splits sit on the edges, and a track
+has no split inside it. Under the waveform, as tall as it, is the spectrogram strip, each pixel
+keeping each band's loudest value over its time (`lib/draw-spectrogram-strip.ts`); the split lines,
+the pending splits, the mark and the playhead cross it, and the lands stay on the waveform. No split
+is moved or added here, and one is selected only by a double-click on an end split's line.
 
-A 1 px ink playhead is drawn at all times: at the track's start for a new track, then where the
+A 1 px ink playhead is drawn at all times: at the window's start for a new track, then where the
 track is heard or where it resumes, on every animation frame while it plays. The track's own mark, a
-1 px dashed line, is drawn under it (the split store keeps it while the track stays selected). A press
-within 6 px of the playhead takes hold of it and drags it along the track; a press within 6 px of a
-pending split selects it; any other press places the mark and lets go of the selected pending split,
-even next to an end split, so pointing never moves the playhead. A double-click moves the playhead
-there, or, within 6 px of one of the track's two end split lines, selects that split and opens the
-Split view (`onPointerDown` and `onDoubleClick` have the order, and `lib/use-playhead-drag.ts` the drag).
+1 px dashed line, is drawn under it (the split store keeps it while the track stays selected). A
+press within 6 px of the playhead takes hold of it and drags it along the window; a press within 6
+px of a pending split selects it. A drag that starts anywhere else zooms in to the part it crosses,
+under the band the whole-file view draws, and Escape cancels it (`lib/use-stretch-drag.ts`). A press
+that does not drag places the mark on release and lets go of the selected pending split, even next
+to an end split, so pointing never moves the playhead. A double-click moves the playhead there, or,
+within 6 px of one of the track's two end split lines, selects that split and opens the Split view
+(`onPointerDown` and `onDoubleClick` have the order, and `lib/use-stretch-pointer.ts` the two drags).
 
-The pending splits (GLOSSARY.md) of the track are drawn over the split lines in a look nothing else
-has (`shared/lib/canvas/draw-pending-splits.ts`), the selected one heavier. The view is a slider on
-the playhead and takes the page's keys, wherever the focus is: Left and Right move it 1 s, with
-Shift 10 s, Space plays or pauses the track, as the panel's button does, and Home takes the playhead
-back to the track's start. Enter adds a pending split at the mark and selects it; Shift+Enter adds
-one where the playhead is, without selecting it, so a tap along a playing track is always taken.
-Delete and Backspace delete the selected pending split and Escape deselects it; with none selected
-those keys are left alone, since removing a track deletes splits and has its own button. `[` and `]`
-select the previous and next track, as a click on its row does; a track that is playing or being
-decoded plays the new one from its start, and a paused or stopped one leaves it resting there. `X`
-leaves the selected track out of the export, or brings it back. `C` swaps to the same moment in the
-track the selected one matches (`split.swapTrack`), playing on if it was playing, and back again
-from there. A held Space, Enter, Shift+Enter, `[`, `]`, `X` or `C` is ignored, so it does not start
-and stop the sound, add pending splits or step over and over. A failure to play is said in a line at
-the bottom of the view.
+The pending splits (GLOSSARY.md) of the track that lie in the window are drawn over the split lines
+in a look nothing else has (`shared/lib/canvas/draw-pending-splits.ts`), the selected one heavier.
+The view is a slider on the playhead and takes the page's keys, wherever the focus is: Left and
+Right move it 1 s, with Shift 10 s, Space plays or pauses the track, as the panel's button does, and
+Home takes the playhead back to the window's start. Ctrl/Cmd+Z steps back to the track window before
+the last drag and Ctrl/Cmd+Shift+Z forward again, and a step lets go of a drag in progress. Enter adds a pending split at the mark and
+selects it; Shift+Enter adds one where the playhead is, without selecting it, so a tap along a
+playing track is always taken. Delete and Backspace delete the selected pending split and Escape,
+with no drag to cancel, deselects it; with none selected those keys are left alone, since removing a
+track deletes splits and has its own button. `[` and `]` select the previous and next track, as a
+click on its row does; a track that is playing or being decoded plays the new one from its start,
+and a paused or stopped one leaves it resting there. `X` leaves the selected track out of the
+export, or brings it back. `C` swaps to the same moment in the track the selected one matches
+(`split.swapTrack`), playing on if it was playing, and back again from there. A held Space, Enter,
+Shift+Enter, `[`, `]`, `X` or `C` is ignored, so it does not start and stop the sound, add pending
+splits or step over and over. A failure to play is said in a line at the bottom of the view.
 
-The player plays the whole track, however long: a track over 10 min is heard through a window that
-moves along it (`model/player.ts`), which this view does not see.
+The player plays the whole track window, however long: one over 10 min is decoded in parts that
+follow the sound (`model/player.ts`), which this view does not see.
 */
 
 const sourceFile = useSourceFileStore()
@@ -82,9 +87,17 @@ const canvas = useTemplateRef('canvas')
 const drawSpectrogramStrip = createSpectrogramStrip()
 const frame = useTemplateRef('frame')
 
-// The track's start for a new track, then where it is heard or resumes; 0 with no track selected.
+// The window's start for a new track, then where it is heard or resumes; 0 with no track selected.
 function playheadSeconds() {
   return player.playheadSeconds() ?? 0
+}
+
+// The pending splits on show: those outside the track window stay pending, but are neither drawn nor hit.
+function shownPendingSplits() {
+  const extent = player.extent
+  return extent === null
+    ? []
+    : split.pendingSplits.filter((seconds) => isTimeWithin(seconds, extent))
 }
 
 function draw() {
@@ -127,20 +140,22 @@ function draw() {
     style,
   })
 
-  // The track's end splits are drawn on its edges; every other split is off the canvas.
+  // The part being dragged across, over the lands and under the split lines, as on the whole-file view.
+  drawLivePart(context, livePart.value, axis, style.getPropertyValue('--color-ink'), height)
+
+  // A whole track's end splits are drawn on its edges; every other split is off the canvas.
   const lineXs = split.splits.map((point) => axis.toX(point.seconds))
   drawSplitLines(context, lineXs, style.getPropertyValue('--color-split'), 0, height)
   drawConfidenceMarks(context, style, split.splits, lineXs, 0, waveHeight)
 
   // Pending splits go over the split lines and under the mark, which can sit on one.
+  const pending = shownPendingSplits()
   drawPendingSplits(
     context,
-    split.pendingSplits.map((seconds) => axis.toX(seconds)),
+    pending.map((seconds) => axis.toX(seconds)),
     style.getPropertyValue('--color-ink'),
     height,
-    split.selectedPendingSplit === null
-      ? null
-      : split.pendingSplits.indexOf(split.selectedPendingSplit),
+    split.selectedPendingSplit === null ? null : pending.indexOf(split.selectedPendingSplit),
   )
 
   // The mark is a dashed line under the playhead, which must stay readable against it.
@@ -158,9 +173,23 @@ function frameWidth() {
   return frame.value?.getBoundingClientRect().width ?? 0
 }
 
-const { overPlayhead, dragging, tryGrab, onPointerMove, onPointerEnd } = usePlayheadDrag(() =>
-  stretchAxis(player.extent, frameWidth()),
-)
+const pointer = useStretchPointer({
+  extent: () => player.extent,
+  width: frameWidth,
+  show: (anchorSeconds, pointerSeconds) => {
+    split.setTrackWindow(anchorSeconds, pointerSeconds)
+  },
+  click: placeMarkAt,
+})
+const { overPlayhead, dragging, livePart, onPointerUp, onPointerCancel } = pointer
+
+// The selected pending split is let go here, not on the press: a drag that keeps it on show keeps it.
+function placeMarkAt(x: number) {
+  const axis = stretchAxis(player.extent, frameWidth())
+  if (axis === null) return
+  split.deselectPendingSplit()
+  split.placeTrackMark(axis.toSeconds(x))
+}
 
 // Hovering the strip shows the frequency and level under the pointer, at the time under it.
 const {
@@ -175,42 +204,48 @@ const {
     return axis && zoomXToTime(x, axis.centreSeconds, axis.windowSeconds, width)
   },
 })
-// Another track, or a moved end split, stretches the view anew under a still pointer.
+// Another track, a zoom or a moved end split stretches the view anew under a still pointer.
 watch([() => player.extent?.startSeconds, () => player.extent?.endSeconds], followReadout)
 
-// The drag and the readout both follow the pointer.
-function onFramePointerMove(event: PointerEvent) {
-  onPointerMove(event)
+// Both drags and the readout follow the pointer.
+function onPointerMove(event: PointerEvent) {
+  pointer.onPointerMove(event)
   showReadout(event)
 }
 
 /*
-A press on the playhead drags it; one within 6 px of a pending split selects it; any other lets go
-of the selected pending split and places the track's mark, even next to an end split's line.
+A press on the playhead drags it; one within 6 px of a pending split selects it. Any other is the
+start of a drag across the track or a click that places the mark, even next to an end split's line:
+which one shows on release.
 */
 function onPointerDown(event: PointerEvent) {
   // Only the primary button: a right-click opens the browser's menu, not a mark.
   if (event.button !== 0) return
-  if (tryGrab(event)) return
+  if (pointer.tryGrabPlayhead(event)) return
+  const pressed = pendingSplitAt(pointerX(event))
+  if (pressed === undefined) {
+    pointer.startPress(event)
+  } else {
+    pointer.forgetPress()
+    split.selectPendingSplit(pressed)
+  }
+}
+
+// The time of the pending split within reach of `x`, if there is one.
+function pendingSplitAt(x: number) {
   const axis = stretchAxis(player.extent, frameWidth())
   if (axis === null) return
-  const x = pointerX(event)
-  const pending = hitTestSplit(
+  const pending = shownPendingSplits()
+  const hit = hitTestSplit(
     x,
-    split.pendingSplits.map((seconds) => axis.toX(seconds)),
+    pending.map((seconds) => axis.toX(seconds)),
   )
-  const selected = pending === null ? undefined : split.pendingSplits[pending]
-  if (selected === undefined) {
-    split.deselectPendingSplit()
-    split.placeTrackMark(axis.toSeconds(x))
-  } else {
-    split.selectPendingSplit(selected)
-  }
+  return hit === null ? undefined : pending[hit]
 }
 
 // A double-click on an end split's line selects that split, and anywhere else moves the playhead there.
 function onDoubleClick(event: MouseEvent) {
-  if (event.button !== 0) return
+  if (event.button !== 0 || pointer.endedInDrag()) return
   const axis = stretchAxis(player.extent, frameWidth())
   if (axis === null) return
   const x = pointerX(event)
@@ -243,19 +278,20 @@ function actOnSelectedPendingSplit(key: string) {
 }
 
 /*
-Whether the key stepped: at the first or last track, or over the discard question, it did not, and
-then nothing starts; the question's answer steps later, from the dialog. The player carries a sound
-that was on over to the new track.
+Whether the key selected another track: at the first or last one, or over the discard question, it
+did not, and then nothing starts; the question's answer selects it later, from the dialog. The
+player carries a sound that was on over to the new track.
 */
-function isStepKeyActedOn(step: -1 | 1) {
-  return player.carryOver(() => split.selectAdjacentTrack(step))
+function isBracketKeyActedOn(direction: -1 | 1) {
+  return player.carryOver(() => split.selectAdjacentTrack(direction))
 }
 
 // Whether the key was the view's: a key it leaves alone is the browser's, and is not reported.
 function isKeyActedOn(event: KeyboardEvent) {
-  if (isStretchKeyActedOn(event)) return true
-  const step = stepOfKey(event)
-  return step === null ? isOtherKeyActedOn(event) : isStepKeyActedOn(step)
+  // The drag is first, so Escape lets go of it before it means anything else.
+  if (pointer.isDragKeyActedOn(event) || isStretchKeyActedOn(event)) return true
+  const direction = bracketKeyDirection(event)
+  return direction === null ? isOtherKeyActedOn(event) : isBracketKeyActedOn(direction)
 }
 
 /*
@@ -352,6 +388,7 @@ watch(
     split.trackMarkSeconds,
     split.pendingSplits,
     split.selectedPendingSplit,
+    livePart.value,
     playheadSeconds(),
   ],
   draw,
@@ -372,14 +409,14 @@ watch(
       :aria-valuenow="sliderSeconds"
       :aria-valuetext="formatHundredths(sliderSeconds)"
       class="size-full select-none"
-      :class="{ 'cursor-ew-resize': overPlayhead || dragging }"
+      :class="{ 'cursor-ew-resize': dragging || (overPlayhead && livePart === null) }"
       @pointerdown="onPointerDown"
       @dblclick="onDoubleClick"
-      @pointermove="onFramePointerMove"
+      @pointermove="onPointerMove"
       @pointerleave="hideReadout"
-      @pointerup="onPointerEnd"
-      @pointercancel="onPointerEnd"
-      @lostpointercapture="onPointerEnd"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerCancel"
+      @lostpointercapture="onPointerCancel"
     >
       <canvas
         ref="canvas"

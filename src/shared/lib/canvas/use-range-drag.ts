@@ -1,18 +1,21 @@
 import { ref } from 'vue'
 
-import type { TimeRange } from '@/entities/split/lib/range-between.ts'
-
 // A press that moves less than this stays a click, so a shaky click selects a split as before.
 const DRAG_THRESHOLD_PX = 4
+
+export interface DraggedRange {
+  startSeconds: number
+  endSeconds: number
+}
 
 export interface RangeDragSource {
   // The time under a pointer at `x`, in the canvas's pixels; it may lie outside the file.
   timeAt: (x: number) => number
   // The range a drag from `anchor` to `pointer` makes, as the split store would hold it, or null.
-  rangeBetween: (anchorSeconds: number, pointerSeconds: number) => TimeRange | null
-  // Holds the range; false when it is refused, which makes the drag a click.
+  rangeBetween: (anchorSeconds: number, pointerSeconds: number) => DraggedRange | null
+  // Takes the range; false makes the drag a click where the press began.
   commit: (anchorSeconds: number, pointerSeconds: number) => boolean
-  // What a click at `x` does: select a split, or move the zoom window.
+  // What a click at `x` does in the view: select a split, say.
   click: (x: number) => void
 }
 
@@ -23,16 +26,17 @@ function pointerX(event: PointerEvent) {
 }
 
 /*
-The pointer handlers that tell a click from a drag on the whole-file view (GLOSSARY.md, Range). A
+The pointer handlers that tell a click from a drag that makes a range (GLOSSARY.md, Range). A
 press takes hold of the pointer, so a drag that leaves the canvas goes on, and nothing happens
 until it has moved 4 px: then every move sets `liveRange` for the overlay. A release ends it as a
 range when `commit` accepts it, else as a click where the press began: a press that never moved
-4 px, and a drag under 1 s, are both clicks. A press anywhere starts a drag, a split's line
-included, so the whole-file view never moves a split by accident.
+4 px, and a drag the view refuses. `cancelPress` lets go of the press with neither, for a view that
+gives Escape that meaning. A press anywhere starts a drag, a split's line
+included, so dragging out a range never moves a split by accident.
 */
 export function useRangeDrag({ timeAt, rangeBetween, commit, click }: RangeDragSource) {
   // Null with no press, and while the pointer has not left the click's 4 px: nothing to draw.
-  const liveRange = ref<TimeRange | null>(null)
+  const liveRange = ref<DraggedRange | null>(null)
   let pressX: number | null = null
   // Only the pointer that pressed counts: a second finger or pen must not move or end the drag.
   let pressPointerId = 0
@@ -81,10 +85,17 @@ export function useRangeDrag({ timeAt, rangeBetween, commit, click }: RangeDragS
     if (!committed) click(startedAt)
   }
 
-  // The browser took the pointer away (a gesture, a lost capture): neither a range nor a click.
-  function onPointerCancel() {
+  // Neither a range nor a click, whatever the pointer does until its next press. Says whether there was a press.
+  function cancelPress() {
+    const wasPressed = pressX !== null
     resetPress()
+    return wasPressed
   }
 
-  return { liveRange, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }
+  // The browser took the pointer away: a gesture, a lost capture.
+  function onPointerCancel() {
+    cancelPress()
+  }
+
+  return { liveRange, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, cancelPress }
 }

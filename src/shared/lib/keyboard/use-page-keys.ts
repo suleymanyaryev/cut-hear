@@ -50,6 +50,24 @@ function controlKeeps(element: Element | null, key: string) {
   )
 }
 
+/*
+Which way a step key goes: -1 back for Ctrl/Cmd+Z, 1 forward for Ctrl/Cmd+Shift+Z, null for any
+other key. Shift and Caps Lock both change the case of the letter the browser reports, so the letter
+is read without its case and only Shift says the direction. With Alt, or with Ctrl and Cmd together,
+it is another shortcut.
+*/
+export function stepKeyDirection(event: KeyboardEvent): -1 | 1 | null {
+  const hasOneModifier = event.ctrlKey !== event.metaKey && !event.altKey
+  if (!hasOneModifier || event.key.toLowerCase() !== 'z') return null
+  return event.shiftKey ? 1 : -1
+}
+
+// A key with Ctrl, Cmd or Alt is the browser's, except the two step keys (ADR 0002).
+function isBrowserKey(event: KeyboardEvent) {
+  const hasModifier = event.ctrlKey || event.metaKey || event.altKey
+  return hasModifier && stepKeyDirection(event) === null
+}
+
 // The element the key is for: where it was pressed, or the focus when it was pressed on the page.
 function keyTarget(event: KeyboardEvent) {
   return event.target instanceof Element ? event.target : document.activeElement
@@ -57,14 +75,14 @@ function keyTarget(event: KeyboardEvent) {
 
 /*
 Calls `isKeyTaken` (the caller's handler) with every key pressed anywhere on the page, for as long as the caller is mounted,
-except those that are not the page's: a key with Ctrl, Cmd or Alt (the browser's), a key typed into a
-text field or pressed in an open menu, any key while a dialog is open, and a key that the control
+except those that are not the page's: a key with Ctrl, Cmd or Alt (the browser's) other than the two
+step keys (`stepKeyDirection`), a key typed into a text field or pressed in an open menu, any key while a dialog is open, and a key that the control
 the user reached with Tab uses itself. The handler says whether it acted; if so the browser's own action (a scroll) is kept
 off and `onActed` is called.
 */
 export function usePageKeys(isKeyTaken: KeyHandler, options: PageKeysOptions = {}) {
   function onKeydown(event: KeyboardEvent) {
-    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (isBrowserKey(event)) return
     const target = keyTarget(event)
     if (isTyping(target) || isInMenu(target) || isDialogOpen()) return
     const isOwn = target !== null && (options.root?.()?.contains(target) ?? false)

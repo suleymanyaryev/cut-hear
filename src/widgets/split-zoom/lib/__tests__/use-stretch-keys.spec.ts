@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
+import { useSplitStore } from '@/entities/split/model/split.ts'
 import { usePlayerStore } from '../../model/player.ts'
 import { useStretchKeys } from '../use-stretch-keys.ts'
 
@@ -40,6 +41,16 @@ function setup(startSeconds = 12) {
     place,
     act: (event: KeyboardEvent) => keys!.isStretchKeyActedOn(event),
   }
+}
+
+// The Range view of a 60 s file, narrowed twice from 10 s to 30 s.
+function narrowedTwice() {
+  const split = useSplitStore()
+  split.open(new Float32Array(1200).fill(-10), { windowSeconds: 0.05, durationSeconds: 60 })
+  split.setRange(10, 30)
+  split.narrowRange(12, 28)
+  split.narrowRange(15, 25)
+  return { split, ...setup() }
 }
 
 describe('useStretchKeys', () => {
@@ -114,6 +125,51 @@ describe('useStretchKeys', () => {
       for (let step = 0; step < 10; step++) act(keyOf('ArrowRight'))
 
       expect(String(place.seconds)).toBe('20.01')
+    })
+  })
+
+  describe('Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z', () => {
+    const BACK: KeyboardEventInit = { metaKey: true }
+    const FORWARD: KeyboardEventInit = { metaKey: true, shiftKey: true }
+
+    it('step the view on show back and forward', () => {
+      const { act, split } = narrowedTwice()
+
+      expect(act(keyOf('z', BACK))).toBe(true)
+      expect(split.range).toEqual({ startSeconds: 12, endSeconds: 28 })
+
+      expect(act(keyOf('Z', FORWARD))).toBe(true)
+      expect(split.range).toEqual({ startSeconds: 15, endSeconds: 25 })
+    })
+
+    it('are taken when there is no step to take, and change nothing', () => {
+      const { act, split } = narrowedTwice()
+
+      expect(act(keyOf('Z', FORWARD))).toBe(true)
+      expect(split.range).toEqual({ startSeconds: 15, endSeconds: 25 })
+
+      act(keyOf('z', BACK))
+      act(keyOf('z', BACK))
+      expect(act(keyOf('z', BACK))).toBe(true)
+      expect(split.range).toEqual({ startSeconds: 10, endSeconds: 30 })
+    })
+
+    it('take one step for a held key, and keep its repeats from the browser', () => {
+      const { act, split } = narrowedTwice()
+
+      act(keyOf('z', BACK))
+      expect(act(keyOf('z', { ...BACK, repeat: true }))).toBe(true)
+
+      expect(split.range).toEqual({ startSeconds: 12, endSeconds: 28 })
+    })
+
+    it('do nothing for Z without Ctrl or Cmd', () => {
+      const { act, split } = narrowedTwice()
+
+      expect(act(keyOf('z'))).toBe(false)
+      expect(act(keyOf('Z', { shiftKey: true }))).toBe(false)
+
+      expect(split.range).toEqual({ startSeconds: 15, endSeconds: 25 })
     })
   })
 

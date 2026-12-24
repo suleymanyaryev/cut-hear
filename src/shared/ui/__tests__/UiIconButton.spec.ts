@@ -5,8 +5,23 @@ import UiIconButton from '../UiIconButton.vue'
 
 enableAutoUnmount(afterEach)
 
+// Reka loads the tooltip's content with the first one shown, so it can come a moment later.
 function tooltipText() {
-  return document.querySelector('[role="tooltip"]')?.textContent
+  return vi.waitFor(() => {
+    const tooltip = document.querySelector('[role="tooltip"]')
+    expect(tooltip).not.toBeNull()
+    return tooltip?.textContent
+  })
+}
+
+// A button that keeps the focus while it is off.
+function mountKeepingFocus(onClick: () => void, isOff: boolean) {
+  return mount(UiIconButton, {
+    props: { label: 'Back', keepsFocus: true },
+    attrs: { onClick, disabled: isOff },
+    slots: { default: '<svg />' },
+    attachTo: document.body,
+  })
 }
 
 describe('UiIconButton', () => {
@@ -31,7 +46,7 @@ describe('UiIconButton', () => {
 
     await wrapper.get('button').trigger('focus')
 
-    expect(tooltipText()).toBe('Delete split 3')
+    expect(await tooltipText()).toBe('Delete split 3')
   })
 
   it('adds its key to the tooltip, and keeps its accessible name to the label alone', async () => {
@@ -43,7 +58,7 @@ describe('UiIconButton', () => {
 
     await wrapper.get('button').trigger('focus')
 
-    expect(tooltipText()).toBe('Add split (Enter)')
+    expect(await tooltipText()).toBe('Add split (Enter)')
     expect(wrapper.get('button').attributes('aria-label')).toBe('Add split')
   })
 
@@ -56,7 +71,7 @@ describe('UiIconButton', () => {
 
     await wrapper.get('button').trigger('focus')
 
-    expect(tooltipText()).toBe('Apply or delete pending splits first')
+    expect(await tooltipText()).toBe('Apply or delete pending splits first')
     expect(wrapper.get('button').attributes('aria-label')).toBe('Export track…')
   })
 
@@ -81,6 +96,31 @@ describe('UiIconButton', () => {
     })
 
     expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+  })
+
+  describe('off with keepsFocus', () => {
+    it('says it is off, keeps the focus and lets no click through', async () => {
+      const onClick = vi.fn()
+      const button = mountKeepingFocus(onClick, true).get('button')
+      button.element.focus()
+
+      button.element.click()
+
+      expect(button.attributes('aria-disabled')).toBe('true')
+      expect(button.attributes('disabled')).toBeUndefined()
+      expect(document.activeElement).toBe(button.element)
+      expect(onClick).not.toHaveBeenCalled()
+    })
+
+    it('is a plain button while it is on', () => {
+      const onClick = vi.fn()
+      const button = mountKeepingFocus(onClick, false).get('button')
+
+      button.element.click()
+
+      expect(button.attributes('aria-disabled')).toBeUndefined()
+      expect(onClick).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('sizes', () => {

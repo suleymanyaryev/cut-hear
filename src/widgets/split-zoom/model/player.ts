@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 
 import { FileReplacedError, useSourceFileStore } from '@/entities/source-file/model/source-file.ts'
-import type { TimeRange } from '@/entities/split/lib/range-between.ts'
+import { isTimeWithin, type TimeRange } from '@/entities/split/lib/range-between.ts'
 import { useSplitStore, type Split } from '@/entities/split/model/split.ts'
 import { createAudioElement, type Clip, type ReadyClip } from '../api/audio-element.ts'
 import { readSavedPlaySpeed, savePlaySpeed } from '../api/saved-play-speed.ts'
@@ -11,7 +11,6 @@ import { MAX_PLAY_SPEED, MIN_PLAY_SPEED } from '../config/play-speed.ts'
 import { MAX_VOLUME_DB, MIN_VOLUME_DB } from '../config/volume.ts'
 import { decodeWindow, nextWindow, windowHolds } from '../lib/decode-window.ts'
 import { snapPlaySpeed } from '../lib/snap-play-speed.ts'
-import { trackExtent } from '../lib/track-extent.ts'
 
 // How far the audition reaches either side of the split.
 const REACH_SECONDS = 4
@@ -57,7 +56,7 @@ seconds off; docs/concepts/06-seeking-compressed-audio.md), and the WAV held is 
 of one stretch, or the audition's clip.
 
 The player acts on what is on show, which it reads from the split store: the audition of the
-selected split in the Split view, the selected track in the Track view, the range in the Range
+selected split in the Split view, the track window in the Track view, the range in the Range
 view, or nothing, when every verb does nothing. `extent` is the playhead's span for it. `toggle`
 (the button and the Space key): a press while it decodes takes it back, while it plays pauses it,
 and otherwise plays it from its place. `status` is where it is (idle, loading, playing or paused),
@@ -74,12 +73,12 @@ these also end the audition. Moving the split pauses a playing audition where th
 lets go of the WAV, whose 8 s moved: the place is held into the moved extent when it is read, and
 the next play decodes the moved 8 s and starts there.
 
-A stretch (docs/concepts/08-listening-to-a-range.md) is the range or the selected track, a start and
-an end. Its failure is worded "range" or "track" from its subject. A stretch of
-10 min or less is one window, decoded once and kept, tied to the stretch it was decoded for: a
-pause only stops the element and keeps the place, so playing again sets `currentTime` inside the
-WAV (exact, where a compressed file is not) and plays at once, while a different stretch releases
-the WAV and decodes its own.
+A stretch (docs/concepts/08-listening-to-a-range.md) is the range or the track window (the selected
+track, or the part of it the user zoomed in to), a start and an end. Its failure is worded "range"
+or "track" from its subject. A stretch of 10 min or less is one window, decoded once and kept, tied
+to the stretch it was decoded for: a pause only stops the element and keeps the place, so playing
+again sets `currentTime` inside the WAV (exact, where a compressed file is not) and plays at once,
+while a different stretch releases the WAV and decodes its own.
 
 A longer stretch is heard through a moving window (`lib/decode-window.ts`): the 10 min from the
 playhead, or to the stretch's end. A seek inside the window sets `currentTime`; a seek outside it
@@ -90,10 +89,12 @@ windows are held, the playing one and the one ahead.
 
 The range and the track each keep their own resting place, which is the stretch's start for a new
 stretch and after it has ended, and is tied to its stretch, so a view of another range or track
-never draws it. A subject's place stays while another plays and while another view is shown. A
-playhead moved before a stretch's first play is kept, and it moves without a new decode inside the
-window: `seek` sets `currentTime` while the stretch plays and the resting place otherwise (which the
-next play, or a clip still being decoded, starts from).
+never draws it. A stretch narrowed to a part of itself, or stepped back or forward, keeps the place
+when the stretch then on show holds it. A
+subject's place stays while another plays and while another view is shown. A playhead moved before a
+stretch's first play is kept, and it moves without a new decode inside the window: `seek` sets
+`currentTime` while the stretch plays and the resting place otherwise (which the next play, or a
+clip still being decoded, starts from).
 
 The status has one owner, the audition or a stretch. Starting one takes the status from the other.
 A new range, or another selected track, or a selected track whose start or end moved, ends only its
@@ -129,11 +130,11 @@ export const usePlayerStore = defineStore('player', () => {
   const stretchStatus = computed(() => (owner.value === 'stretch' ? state.value : 'idle'))
 
   /*
-  What is on show: the audition of the selected split in the Split view, the selected track in the
+  What is on show: the audition of the selected split in the Split view, the track window in the
   Track view, the range in the Range view, or nothing. The verbs act on it.
   */
   const onShow = computed<OnShow | null>(() => {
-    const { view, selectedSplit, selectedTrack, range } = splitStore
+    const { view, selectedSplit, trackWindow, range } = splitStore
     if (view === 'split' && selectedSplit !== null) {
       return {
         owner: 'audition',
@@ -142,15 +143,15 @@ export const usePlayerStore = defineStore('player', () => {
         split: selectedSplit,
       }
     }
-    if (view === 'track' && selectedTrack !== null) {
-      return { owner: 'stretch', subject: 'track', extent: trackExtent(selectedTrack), split: null }
+    if (view === 'track' && trackWindow !== null) {
+      return { owner: 'stretch', subject: 'track', extent: { ...trackWindow }, split: null }
     }
     return view === 'range' && range !== null
       ? { owner: 'stretch', subject: 'range', extent: { ...range }, split: null }
       : null
   })
 
-  // The playhead's span: the audition's 8 s, the track's ends or the range; null with nothing on show.
+  // The playhead's span: the audition's 8 s, the track window or the range; null with nothing on show.
   const extent = computed(() => onShow.value?.extent ?? null)
   /*
   Whether there is anything on show to play: the play and "Back to … start" buttons are enabled,
@@ -835,46 +836,81 @@ export const usePlayerStore = defineStore('player', () => {
   }
 
   /*
-  Ends a stretch, if it is this subject's, and drops its place and its decoded WAV: the playhead is
-  back at the start. A stretch of the other subject plays on. A clip still on its way is stale by the
+  Ends a stretch, if it is this subject's, and lets go of its decoded WAV; its place stays, where the
+  sound stopped. A stretch of the other subject plays on. A clip still on its way is stale by the
   press number.
   */
-  function resetStretch(subject: StretchSubject) {
+  function endStretchOf(subject: StretchSubject) {
     if (activeSubject.value === subject) {
       if (stretchStatus.value !== 'idle') takePress()
       letGoOfStretch()
     }
-    restingPlaces[subject].value = null
     failure.value = null
   }
 
+  // Ends the subject's stretch and drops its place: the playhead is back at the start.
+  function resetStretch(subject: StretchSubject) {
+    endStretchOf(subject)
+    restingPlaces[subject].value = null
+  }
+
   /*
-  A new range, or none, ends the range: the playhead is back at the new range's start. Sync, like
-  the watch above, so a clip that arrives right after finds its press gone.
+  The subject's stretch became a part of itself, or a wider one that holds it (`next`): a drag or a
+  step. The sound ends, and the playhead stays where it is when `next` holds it, so the user keeps
+  their place while looking closer or stepping back; otherwise it goes to the start of `next`, which
+  having no place means. A playhead with no place is drawn at the old stretch's start
+  (`previousStart`), so that is where it is.
+  */
+  function reshapeStretch(next: Stretch, previousStart: number) {
+    endStretchOf(next.subject)
+    const seconds = restingPlaces[next.subject].value?.seconds ?? previousStart
+    if (isTimeWithin(seconds, next)) restStretchAt(next, seconds)
+    else restingPlaces[next.subject].value = null
+  }
+
+  /*
+  A fresh range from the whole-file view, or none, ends the range: the playhead is back at the new
+  range's start. A range narrowed or stepped in the Range view is still the one that was dragged out,
+  so its playhead can stay. Sync, like the watch above, so a clip that arrives right after finds its press
+  gone.
   */
   watch(
-    () => splitStore.range,
-    () => {
-      resetStretch('range')
+    () => [splitStore.range, splitStore.draggedOutRange] as const,
+    ([range, draggedOut], [previousRange, previousDraggedOut]) => {
+      if (range === null || previousRange === null || draggedOut !== previousDraggedOut) {
+        resetStretch('range')
+      } else {
+        reshapeStretch({ ...range, subject: 'range' }, previousRange.startSeconds)
+      }
     },
     { flush: 'sync' },
   )
 
   /*
   The same for the selected track: another track, none, or one whose start or end moved is no longer
-  the stretch that was heard. The source is a string, so a split that moves elsewhere, which
-  recomputes the tracks, changes nothing here. A track's change leaves the range alone: a split
-  added at the Range view's mark shortens the selected track, and the range plays on.
+  the stretch that was heard. While the track is the same, only its track window changed, and the
+  playhead can stay. The sources are a string and two numbers, so a split that moves elsewhere,
+  which recomputes the tracks, changes nothing here. A track's change leaves the range alone: a
+  split added at the Range view's mark shortens the selected track, and the range plays on.
   */
   watch(
-    () => {
-      const track = splitStore.selectedTrack
-      return track === null
-        ? null
-        : `${track.startSplit?.id ?? 'first'}/${track.startSeconds}/${track.lengthSeconds}`
-    },
-    () => {
-      resetStretch('track')
+    [
+      () => {
+        const track = splitStore.selectedTrack
+        return track === null
+          ? null
+          : `${track.startSplit?.id ?? 'first'}/${track.startSeconds}/${track.lengthSeconds}`
+      },
+      () => splitStore.trackWindow?.startSeconds,
+      () => splitStore.trackWindow?.endSeconds,
+    ],
+    ([track], [previousTrack, previousStart]) => {
+      const { trackWindow } = splitStore
+      if (trackWindow === null || previousStart === undefined || track !== previousTrack) {
+        resetStretch('track')
+      } else {
+        reshapeStretch({ ...trackWindow, subject: 'track' }, previousStart)
+      }
     },
     { flush: 'sync' },
   )

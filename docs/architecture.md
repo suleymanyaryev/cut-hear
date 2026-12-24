@@ -70,7 +70,7 @@ flowchart LR
   sourceFile -- "loudness curve, spectrogram, on mount" --> reviewPage
   reviewPage -- "open(curve, spectrogram), prefix" --> split
   reviewPage -- "stop, on export and unmount" --> player
-  split -- "selection, range, view" --> player
+  split -- "selection, range, track window, view" --> player
   player -- "clip" --> sourceFile
   split -- "tracks and names" --> exporter
   split -- "one track" --> exporterSingle
@@ -121,7 +121,7 @@ stateDiagram-v2
 
 The `player` store is the one player. The `source-file` store decodes a stretch of the file to WAV, and a hidden `<audio>` element plays it ([`audio-element.ts`](../src/widgets/split-zoom/api/audio-element.ts)). It plays the subject on show, which it reads from the `split` store.
 
-There are two kinds of listening: the audition across the selected split, and a stretch (the range or a track). They share one status, owned by one of them at a time; starting one takes the status from the other. How a long stretch plays through a moving window is in [`decode-window.ts`](../src/widgets/split-zoom/lib/decode-window.ts) and [note 08](concepts/08-listening-to-a-range.md); the rest of the player's rules are in the header comment of [`player.ts`](../src/widgets/split-zoom/model/player.ts).
+There are two kinds of listening: the audition across the selected split, and a stretch (the range or the track window). They share one status, owned by one of them at a time; starting one takes the status from the other. How a long stretch plays through a moving window is in [`decode-window.ts`](../src/widgets/split-zoom/lib/decode-window.ts) and [note 08](concepts/08-listening-to-a-range.md); the rest of the player's rules are in the header comment of [`player.ts`](../src/widgets/split-zoom/model/player.ts).
 
 ```mermaid
 stateDiagram-v2

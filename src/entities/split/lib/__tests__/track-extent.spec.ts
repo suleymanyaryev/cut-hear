@@ -1,21 +1,8 @@
 import { describe, it, expect } from 'vitest'
 
-import type { Track } from '@/entities/split/model/split.ts'
 import { trackExtent } from '../track-extent.ts'
 
-const track = (startSeconds: number, lengthSeconds: number): Track => ({
-  number: 2,
-  inclusion: 'included',
-  isLeftOut: false,
-  matches: [],
-  exportNumber: 2,
-  ownName: null,
-  name: '2',
-  placeName: '2',
-  startSeconds,
-  lengthSeconds,
-  startSplit: null,
-})
+const track = (startSeconds: number, lengthSeconds: number) => ({ startSeconds, lengthSeconds })
 
 describe('trackExtent', () => {
   it('runs from the track’s start to its end', () => {

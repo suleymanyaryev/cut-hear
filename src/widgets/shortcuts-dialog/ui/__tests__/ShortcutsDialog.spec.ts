@@ -118,6 +118,28 @@ describe('ShortcutsDialog', () => {
     expect(withC.map((section) => section.querySelector('h3')?.textContent)).toEqual(['Track view'])
   })
 
+  it.each([
+    ['Track view', 'Drag across the track', 'Zoom in to that part, 1 s or longer (Escape cancels)'],
+    [
+      'Range view',
+      'Drag across the range',
+      'Narrow the range to that part, 1 s or longer (Escape cancels)',
+    ],
+  ])('lists the drag and the step keys in the %s’s section', async (title, drag, does) => {
+    await openDialog()
+
+    const section = [...(dialog()?.querySelectorAll('section') ?? [])].find(
+      (candidate) => candidate.querySelector('h3')?.textContent === title,
+    )
+    const rows = [...(section?.querySelectorAll('dt') ?? [])].map(
+      (key) => `${key.textContent}: ${key.nextElementSibling?.textContent}`,
+    )
+
+    expect(rows).toContain(`${drag}: ${does}`)
+    expect(rows).toContain('Ctrl/Cmd+Z: Step back to what the view showed before the last drag')
+    expect(rows).toContain('Ctrl/Cmd+Shift+Z: Step forward again')
+  })
+
   it('closes on Escape', async () => {
     await openDialog()
 

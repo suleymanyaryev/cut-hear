@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { h, type Component } from 'vue'
 
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -154,7 +154,10 @@ describe('UiSegmentedControl', () => {
 
       await lightRadio(wrapper).trigger('focus')
 
-      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Light')
+      // Reka loads the tooltip's content with the first one shown, so it can come a moment later.
+      await vi.waitFor(() => {
+        expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Light')
+      })
     })
 
     it('still chooses an option when its icon is clicked', async () => {

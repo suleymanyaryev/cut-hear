@@ -310,7 +310,7 @@ Desktop Chrome only. Panels lie on the ground with 24px (`xl`) page margins, 16p
 
 The review page: the Whole file panel on top, then the zoom panel (two thirds wide) beside the track list, as tall. The first stacks the whole-file view, the track strip, the loudness controls, the curve and the contrast lane on one time axis, five Caption times under the last.
 
-A panel's title row comes first: the title on the left, metadata or controls on the right, baseline-aligned for text and centred when it holds a control. Canvas views run the panel's full content width.
+A panel's title row comes first: the title on the left, metadata or controls on the right, baseline-aligned for text and centred when it holds a control. Back and Forward lead the zoom panel's, their place kept while absent. Canvas views run the panel's full content width.
 
 ## Elevation & Depth
 
@@ -344,7 +344,7 @@ Every kit component lives in `src/shared/ui/` as `Ui<Name>.vue`: a Reka UI 2 pri
 
 **Motion.** `tint-transition` (colour, background and border, 120 ms ease-out, none under `prefers-reduced-motion`) on controls, table rows and the strip's blocks and split items. The focus ring appears at once. Nothing else animates.
 
-**Icons.** `lucide-vue-next`, 16 px, stroke 2, round caps and joins, `currentColor`; Play, Pause and Square are filled. The set: Play, Pause, Square (stop), SkipBack (back to the start), Plus (add split), Trash2 (delete split, in the title row and a track's row), Merge (remove track), X (dismiss), Volume2 and VolumeX (mute, unmute), Download (export to folder), FileDown (single export), BookmarkPlus, Check and BookmarkMinus (add, apply, delete a pending split; Check is also the tick of a checkbox and of a menu's chosen item), CircleQuestionMark (shortcuts), Monitor, Sun and Moon (the theme), Ellipsis (a menu), ChevronDown and ChevronUp (unfold, fold), ScanSearch (find duplicates), Eraser (clear all splits). Two actions that could be confused never share an icon. Unicode glyphs are never icons; the middle dot and the minus sign are text.
+**Icons.** `lucide-vue-next`, 16 px, stroke 2, round caps and joins, `currentColor`; Play, Pause and Square are filled. The set: Play, Pause, Square (stop), SkipBack (back to the start), ArrowLeft and ArrowRight (Back, Forward), Plus (add split), Trash2 (delete split, in the title row and a track's row), Merge (remove track), X (dismiss), Volume2 and VolumeX (mute, unmute), Download (export to folder), FileDown (single export), BookmarkPlus, Check and BookmarkMinus (add, apply, delete a pending split; Check is also the tick of a checkbox and of a menu's chosen item), CircleQuestionMark (shortcuts), Monitor, Sun and Moon (the theme), Ellipsis (a menu), ChevronDown and ChevronUp (unfold, fold), ScanSearch (find duplicates), Eraser (clear all splits). Two actions that could be confused never share an icon. Unicode glyphs are never icons; the middle dot and the minus sign are text.
 
 ### Buttons
 
@@ -363,16 +363,17 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 `UiIconButton`: a square holding one icon, styled as a secondary button; `md` 36px, `sm` 32px for title rows, `xs` 24px for table rows. The `primary` variant is a title row's one main action; `ghost`, for in-row and player-bar buttons, has no border at rest and the `edge` border on hover; `inverse` is for the header band.
 
 - `label` is required: it is the accessible name and the tooltip.
-- `hint` names the key, which the tooltip says after the label ("Add split (Enter)"); the accessible name stays the label.
+- `hint` names the key, which the tooltip says after the label ("Add split (Enter)").
 - `reason` says why the button is off ("Apply or delete pending splits first"), and while set the tooltip says it instead.
+- `keepsFocus`: a button its own press can turn off is `aria-disabled`, so it keeps the focus.
 - A caller's `class` and listeners go to the button, not to the tooltip around it.
 
 ### Menu
 
-`UiMenu`: a short list of actions behind an icon button (`label`, `size`, `variant`), on Reka UI's dropdown menu. Flat, per the Flat Sleeve Rule: `surface`, an `edge` border, `panel` corners, 4px padding, 4px under the button and aligned to its end.
+`UiMenu`: a short list of actions behind an icon button (`label`, `size`, `variant`). `surface`, an `edge` border, `panel` corners, 4px padding, 4px under the button and aligned to its end.
 
 - An item is 32px tall, Label text with an optional icon 8px before it, `control` corners; highlighted, the 40% land tint.
-- **Danger:** rust text, filled rust with `on-split` text when highlighted. For an action that throws work away.
+- **Danger:** rust text, filled rust with `on-split` text when highlighted.
 - **Separator:** a 1px `hairline` rule between groups.
 - A disabled item is 40% and is skipped by the arrow keys. Choosing an item closes the menu.
 - **Choice:** a checked item ends in a Check.
@@ -386,11 +387,11 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 `UiTooltip`: a `label`, an optional `hint`, and `disabled` for a control whose own text says what it does.
 
 - Opens on hover after 400 ms and on keyboard focus at once; closes on leave, blur, Escape and a press. A disabled button gets its tooltip on hover only.
-- An `ink` chip with `surface` Caption Strong text, 4 × 8 px padding, 6 px above the trigger (below it where there is no room). Text only, "Label (Key)": no arrow, no shadow, no animation.
+- An `ink` chip with `surface` Caption Strong text, 4 × 8 px padding, 6 px above the trigger (below it where there is no room). Text only, no arrow.
 
 ### TextField
 
-`UiTextField`, a native `input`: ink border on hover, the ink ring on focus, 40% when disabled.
+`UiTextField`: ink border on hover, the ink ring on focus, 40% when disabled.
 
 - **Default:** 36px tall, `edge` border on `surface`, at most 224px wide. **Wide:** the same across the whole width, for a dialog.
 - **Compact:** 24px tall and 176px wide (narrower only when its title row is full), as tall as a title line, so the header holding it does not grow; its visible label sits 12px to its left in `muted` Caption at weight 500. No invalid state.
@@ -417,7 +418,7 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 
 ### Panel
 
-`UiPanel`: a `section` with an `h2`, `panel` corners, a `hairline` border, `surface`, 16px padding. The title row sits 12px above the content; its title is Title on one line, or Headline (`headline`) or Display (`display`) for the panel's one big reading, both holding the row at 36px so switching moves nothing. The right side is `muted` metadata or controls 8px apart, at least 24px from the title; a title-row button is `sm`.
+`UiPanel`: a `section` with an `h2`, `panel` corners, a `hairline` border, `surface`, 16px padding. The title row sits 12px above the content; its title is Title on one line, or Headline (`headline`) or Display (`display`) for the panel's one big reading, both holding the row at 36px so switching moves nothing. Short of room, a Headline wraps, down to 224px, then its controls. The right side is `muted` metadata or controls 8px apart, at least 24px from the title; a title-row button is `sm`.
 
 ### ProgressBar
 
@@ -427,7 +428,7 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 
 `UiDialog`, the alert dialog: a yes-or-no question before losing work. Escape closes it, a press outside does not.
 
-- The overlay is opaque `ground` (the Flat Sleeve Rule): the dialog is the one panel on it.
+- The overlay is opaque `ground`.
 - The panel frame, centred, 448px wide and never wider than the window less 32px.
 - Title, description in Body, optional content, then the actions right-aligned: the choice that keeps things as they are first, so it takes the focus, and the action last, as danger when it discards work.
 
@@ -487,7 +488,7 @@ The whole-file waveform, the loudness curve, the contrast lane and the zoom pane
 
 - 120px tall: a 22px split-number band over a 98px wave area. Lands and split lines cover the wave area only.
 - Each split's number is centred on its line in the band, in `split`; the selected one sits in a filled rust circle 20px across, in `on-split`.
-- **Zoom window:** in the Split view only, the stretch it shows, outlined in 1.5px `ink` over the wave area, matching the Split view's frame. The Track view outlines its track's stretch the same way.
+- **Zoom window:** in the Split view only, the stretch it shows, outlined in 1.5px `ink` over the wave area, matching the Split view's frame. The Track view outlines the track window the same way.
 - **Range overlay:** `ink` at 10% alpha over the wave area with 1px `ink` edges, over the lands and under the split lines, in all three zoom panel views.
 
 **Loudness curve and contrast lane**
@@ -501,7 +502,7 @@ The whole-file waveform, the loudness curve, the contrast lane and the zoom pane
 
 - **Frame:** a 320px canvas framed in 1.5px `ink`, the bars inside it, the waveform in the top half and the spectrogram strip, as tall, under a 1.5px `ink` line.
 - **Split view:** the gap is one `land` band with a flat 1px `wave` run-out line at its centre (near-silence, not nothing), and flat `ground` before 0 s and past the file's end. The split is a 3px `split` line with a 14 × 10px handle at its top. The audition's edges are `ink` brackets, never a tint: at each edge a 2px stem, 16px long, down from the top and up from the bottom, each ending in an 8px foot pointing inward; over the ground, under the split lines.
-- **Track and Range views:** the stretch fills the canvas, bars on the same pitch, lands at true width over them, split lines full height; the Track view draws its track's end splits on its edges. No run-out line.
+- **Track and Range views:** the stretch fills the canvas, bars on the same pitch, lands over them, split lines full height; a whole track's end splits are on its edges. No run-out line. A drag draws the range overlay, full height.
 - **Mark:** a dashed 1px `ink` line, full height, on a whole pixel, under the playhead; never rust.
 - **Pending split:** a solid 2px `ink` line, full height, with an 8px `ink` diamond at the top and bottom edge; selected, 4px with 12px diamonds. Over the split lines, under the mark. Never rust, and no split line, mark or playhead has diamonds.
 - **Playhead:** a 1px `ink` line on a whole pixel, always drawn, over the split lines, pending splits and mark, under the frame.

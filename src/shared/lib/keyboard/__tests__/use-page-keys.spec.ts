@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { usePageKeys, type KeyHandler } from '../use-page-keys.ts'
+import { stepKeyDirection, usePageKeys, type KeyHandler } from '../use-page-keys.ts'
 
 enableAutoUnmount(afterEach)
 
@@ -79,6 +79,85 @@ describe('usePageKeys', () => {
 
     expect(handler).not.toHaveBeenCalled()
     expect(event.defaultPrevented).toBe(false)
+  })
+
+  describe('the two step keys', () => {
+    const STEP_KEYS: [string, KeyboardEventInit, number][] = [
+      ['Ctrl+Z', { key: 'z', ctrlKey: true }, -1],
+      ['Cmd+Z', { key: 'z', metaKey: true }, -1],
+      ['Ctrl+Shift+Z', { key: 'Z', ctrlKey: true, shiftKey: true }, 1],
+      ['Cmd+Shift+Z', { key: 'Z', metaKey: true, shiftKey: true }, 1],
+      // Caps Lock swaps the case of the letter, which Shift alone must decide.
+      ['Cmd+Z with Caps Lock', { key: 'Z', metaKey: true }, -1],
+      ['Cmd+Shift+Z with Caps Lock', { key: 'z', metaKey: true, shiftKey: true }, 1],
+    ]
+
+    it.each(STEP_KEYS)('reach the handler: %s', (_, init, direction) => {
+      const handler = vi.fn((event: KeyboardEvent) => stepKeyDirection(event) === direction)
+      mountListener(handler)
+
+      const event = press(document, init.key!, init)
+
+      expect(handler).toHaveBeenCalledOnce()
+      expect(event.defaultPrevented).toBe(true)
+    })
+
+    it('stay the browser’s when the handler does not act', () => {
+      mountListener(() => false)
+
+      expect(press(document, 'z', { metaKey: true }).defaultPrevented).toBe(false)
+    })
+
+    it.each<[string, KeyboardEventInit]>([
+      ['Z alone', { key: 'z' }],
+      ['Shift+Z', { key: 'Z', shiftKey: true }],
+      ['Ctrl+Alt+Z', { key: 'z', ctrlKey: true, altKey: true }],
+      ['Cmd+Alt+Shift+Z', { key: 'Z', metaKey: true, altKey: true, shiftKey: true }],
+      ['Ctrl+Cmd+Z', { key: 'z', ctrlKey: true, metaKey: true }],
+      ['Ctrl+Y', { key: 'y', ctrlKey: true }],
+    ])('are not %s', (_, init) => {
+      expect(stepKeyDirection(new KeyboardEvent('keydown', init))).toBeNull()
+    })
+
+    it.each<[string, KeyboardEventInit]>([
+      ['z', { ctrlKey: true, altKey: true }],
+      ['z', { ctrlKey: true, metaKey: true }],
+      ['y', { ctrlKey: true }],
+      ['x', { metaKey: true }],
+      ['Z', { altKey: true, shiftKey: true }],
+    ])('leave %s with %o to the browser', (key, init) => {
+      const handler = vi.fn(() => true)
+      mountListener(handler)
+
+      expect(press(document, key, init).defaultPrevented).toBe(false)
+      expect(handler).not.toHaveBeenCalled()
+    })
+
+    it('are left to a text field, which has its own', () => {
+      const handler = vi.fn(() => true)
+      const wrapper = mountListener(handler)
+
+      const event = press(wrapper.get('input').element, 'z', { metaKey: true })
+
+      expect(handler).not.toHaveBeenCalled()
+      expect(event.defaultPrevented).toBe(false)
+    })
+
+    it.each(['menu', 'dialog'])('do nothing while a %s has the focus', (role) => {
+      const handler = vi.fn(() => true)
+      mountListener(handler)
+      const popup = document.createElement('div')
+      popup.setAttribute('role', role)
+      popup.tabIndex = -1
+      document.body.append(popup)
+      popup.focus()
+
+      const event = press(popup, 'z', { metaKey: true })
+      popup.remove()
+
+      expect(handler).not.toHaveBeenCalled()
+      expect(event.defaultPrevented).toBe(false)
+    })
   })
 
   it.each(['input', 'textarea', 'select'])(

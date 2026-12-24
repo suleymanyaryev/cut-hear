@@ -18,6 +18,13 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 
 ## [Unreleased]
 
+### Added
+
+- In the Range view, drag across part of the range to look closer: that part becomes the range and fills the panel, and you can do it again, down to 1 s. A click still places the mark, now when you let go. Escape cancels a drag.
+- In the Track view, drag across part of the track to zoom in: that part fills the panel and is what plays, and you can do it again, down to 1 s. The track stays selected, pending splits outside the part are kept, and the whole-file view outlines the part. A click still places the mark, now when you let go. Select the track again to see it whole.
+- In the Range and Track views, Ctrl/Cmd+Z steps back to what the view showed before your last drag, as far as the first range or the whole track, and Ctrl/Cmd+Shift+Z steps forward again. Each view keeps its own steps. In a name field, Ctrl/Cmd+Z still undoes your typing.
+- Once a Range or Track view is zoomed, a Back and a Forward button at the start of the zoom panel's controls do the same as those keys. The shortcuts dialog lists the drag and the keys.
+
 ### Changed
 
 - In the Split view, Left / Right now move the playhead, as they do in the Track view and the Range view, and `,` / `.` move the selected split. The steps are the same as before: 100 ms for the playhead (Shift: 1 s) and 10 ms for the split (Shift: 100 ms).

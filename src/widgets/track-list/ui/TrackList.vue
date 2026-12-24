@@ -48,6 +48,15 @@ function selectMatched(match: TrackMatch) {
   if (other !== undefined) split.selectTrack(other)
 }
 
+/*
+Naming a track selects it. The selected track is only shown: selecting it again would end its zoom
+and stop the sound the user is naming it by.
+*/
+function selectToName(track: Track) {
+  if (split.isTrackSelected(track)) split.showView('track')
+  else split.selectTrack(track)
+}
+
 // Whether the split the track starts at is the selected one: never for the first track.
 function startsAtSelectedSplit(track: Track) {
   const selected = split.selectedSplit
@@ -167,13 +176,13 @@ watch(
             <td class="max-w-0 border-b border-hairline pr-3">
               <!-- The name keeps room to be read; past that, the match chips cut their words short. -->
               <div class="flex items-center gap-1">
-                <div class="min-w-24 flex-1">
+                <div class="min-w-24 flex-1" @click.stop>
                   <TrackNameField
                     :name="track.name"
                     :is-own="track.ownName !== null"
                     :dimmed="track.isLeftOut"
                     :label="`Name of track ${track.number}`"
-                    @start="split.selectTrack(track)"
+                    @start="selectToName(track)"
                     @save="split.renameTrack(track.startSplit?.id ?? null, $event)"
                   />
                 </div>

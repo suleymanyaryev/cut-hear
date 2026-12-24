@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, watch } from 'vue'
 import {
+  ArrowLeft,
+  ArrowRight,
   BookmarkMinus,
   BookmarkPlus,
   Check,
@@ -29,7 +31,7 @@ import LoudnessCurve from '@/widgets/loudness-curve/ui/LoudnessCurve.vue'
 import LoudnessSettings from '@/widgets/loudness-curve/ui/LoudnessSettings.vue'
 import SourceWaveform from '@/widgets/source-waveform/ui/SourceWaveform.vue'
 import { rangeTitle } from '@/widgets/split-zoom/lib/range-title.ts'
-import { confidenceStepOfKey } from '@/widgets/split-zoom/lib/step-of-key.ts'
+import { confidenceKeyDirection } from '@/widgets/split-zoom/lib/bracket-key.ts'
 import { trackTitle } from '@/widgets/split-zoom/lib/track-title.ts'
 import { zoomTitle } from '@/widgets/split-zoom/lib/zoom-title.ts'
 import { useQuestionMarkKey } from '@/widgets/shortcuts-dialog/lib/use-question-mark-key.ts'
@@ -89,9 +91,9 @@ useQuestionMarkKey(() => {
 first, and the one before it, and open the Split view on it.
 */
 usePageKeys((event) => {
-  const step = confidenceStepOfKey(event)
+  const direction = confidenceKeyDirection(event)
   // Left to the browser when the walk goes nowhere, as `[` and `]` are at the end of the splits.
-  return step !== null && split.selectAdjacentByConfidence(step)
+  return direction !== null && split.selectAdjacentByConfidence(direction)
 })
 
 const { loudness, loudnessWindowSeconds, durationSeconds, spectrogram } = sourceFile
@@ -176,6 +178,17 @@ In the Range view it goes at the mark and nothing else changes: the user stays w
 function addSplit() {
   if (split.view === 'range') split.addSplitAtMark()
   else split.addSplit()
+}
+
+// The same steps as Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z, which put the saved line away too.
+function stepBack() {
+  split.stepBack()
+  singleExport.dismissSaved()
+}
+
+function stepForward() {
+  split.stepForward()
+  singleExport.dismissSaved()
 }
 
 // The Track view's buttons, with the same effect as its keys.
@@ -314,6 +327,32 @@ const viewOptions = computed(() => [
 
     <UiPanel :title="title" headline :display="showsSplitTime" class="col-span-8">
       <template #actions>
+        <!-- The buttons' place is kept while the view has no steps, so a first drag never wraps the title
+        and moves the view under the pointer. -->
+        <div v-if="split.view !== 'split'" class="flex w-18 gap-2">
+          <UiIconButton
+            v-if="split.hasSteps"
+            size="sm"
+            label="Back"
+            hint="Ctrl/Cmd+Z"
+            keeps-focus
+            :disabled="!split.canStepBack"
+            @click="stepBack"
+          >
+            <ArrowLeft class="size-4 shrink-0" />
+          </UiIconButton>
+          <UiIconButton
+            v-if="split.hasSteps"
+            size="sm"
+            label="Forward"
+            hint="Ctrl/Cmd+Shift+Z"
+            keeps-focus
+            :disabled="!split.canStepForward"
+            @click="stepForward"
+          >
+            <ArrowRight class="size-4 shrink-0" />
+          </UiIconButton>
+        </div>
         <UiSegmentedControl v-model="view" label="Panel view" :options="viewOptions" />
         <UiIconButton
           v-if="split.view !== 'track'"

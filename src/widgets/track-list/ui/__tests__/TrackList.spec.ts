@@ -814,6 +814,19 @@ describe('TrackList', () => {
       expect(split.selectedTrack?.number).toBe(3)
     })
 
+    it('keeps the track window and shows the Track view when the selected track’s field is clicked', async () => {
+      const { split, wrapper } = mountWithTwoGaps()
+      split.selectTrack(split.tracks[1]!)
+      split.setTrackWindow(30, 40)
+      split.setRange(10, 20)
+
+      await nameField(wrapper, 2).trigger('focus')
+      await nameField(wrapper, 2).trigger('click')
+
+      expect(split.trackWindow).toEqual({ startSeconds: 30, endSeconds: 40 })
+      expect(split.view).toBe('track')
+    })
+
     it('selects the first track when its field is focused', async () => {
       const { split, wrapper } = mountWithTwoGaps()
 

@@ -8,6 +8,13 @@
   font-display: swap;
 }
 
+/*
+A button that is off but keeps the focus is `aria-disabled` (UiIconButton's `keepsFocus`): it takes
+the disabled look, and no hover or pressed one, from the utilities every control has.
+*/
+@custom-variant enabled (&:enabled:not([aria-disabled='true']));
+@custom-variant disabled (&:is(:disabled, [aria-disabled='true']));
+
 @theme static {
   --font-sans: 'Albert Sans', ui-sans-serif, system-ui, sans-serif;
 

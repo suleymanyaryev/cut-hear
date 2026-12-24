@@ -64,7 +64,7 @@ A subset of Feature-Sliced Design ([ADR 0001](docs/adr/0001-fsd-subset.md)): lay
 - `src/shared/lib/theme/`: The theme choice and the theme in effect
 - `src/shared/lib/time/`: Time formatting and rounding
 - `src/shared/lib/keyboard/`: Page-level keys
-- `src/shared/lib/canvas/`: Drawing the canvases share
+- `src/shared/lib/canvas/`: The drawing and the range drag the canvases share
 - `src/shared/ui/`: The kit, `Ui<Name>.vue`; read DESIGN.md before touching one
 - `e2e/`: Playwright specs and their committed fixtures
 

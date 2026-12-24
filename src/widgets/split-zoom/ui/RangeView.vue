@@ -18,13 +18,14 @@ import { useCanvasRedraw } from '@/shared/lib/canvas/use-canvas-redraw.ts'
 import { zoomXToTime } from '@/shared/lib/canvas/zoom-axis.ts'
 import { usePageKeys } from '@/shared/lib/keyboard/use-page-keys.ts'
 import { formatHundredths } from '@/shared/lib/time/format-hundredths.ts'
+import { drawLivePart } from '../lib/draw-live-part.ts'
 import { createSpectrogramStrip } from '../lib/draw-spectrogram-strip.ts'
 import { pointerX } from '../lib/pointer-x.ts'
 import { stretchAxis } from '../lib/stretch-axis.ts'
-import { usePlayheadDrag } from '../lib/use-playhead-drag.ts'
 import { usePlayheadSlider } from '../lib/use-playhead-slider.ts'
 import { useSpectrogramReadout } from '../lib/use-spectrogram-readout.ts'
 import { useStretchKeys } from '../lib/use-stretch-keys.ts'
+import { useStretchPointer } from '../lib/use-stretch-pointer.ts'
 import { zoomBars } from '../lib/zoom-bars.ts'
 import { landSpansInWindow } from '../lib/zoom-spans.ts'
 import { zoomLayout } from '../lib/zoom-layout.ts'
@@ -44,13 +45,16 @@ control only offers this view while there is a range.
 
 A 1 px ink playhead is drawn at all times: at the range's start for a new range, then where the
 range is heard or where it resumes. While the range plays it is drawn on every animation frame. The
-playhead can be dragged along the range, and any other single press places the mark, a 1 px dashed
-line, even next to a split's line: a double-click moves the playhead there, or, within 6 px of a
+playhead can be dragged along the range. A drag that starts anywhere else narrows the range to the
+part it crosses, under the band the whole-file view draws, and Escape cancels it
+(`lib/use-stretch-drag.ts`). A press that does not drag places the mark on release, a 1 px dashed
+line, even next to a split's line. A double-click moves the playhead there, or, within 6 px of a
 split's line, selects that split and opens the Split view (`onPointerDown` and `onDoubleClick` have
-the order, and `lib/use-playhead-drag.ts` the drag, with the playhead's pause and resume). The view
+the order, and `lib/use-stretch-pointer.ts` the two drags). The view
 is a slider on the playhead and takes the page's keys, wherever the focus is: Left and Right move
 the playhead 1 s, with Shift 10 s, as in the Track view (`lib/use-stretch-keys.ts` has them, with
-Space and Home), and the mark has no keys. Enter adds a split at the mark and Shift+Enter one where
+Space and Home), and the mark has no keys. Ctrl/Cmd+Z steps back to the range before the last drag and
+Ctrl/Cmd+Shift+Z forward again, and a step lets go of a drag in progress. Enter adds a split at the mark and Shift+Enter one where
 the playhead is, so a split can be put where it is heard while the range plays, and neither stops
 the sound or leaves the view. Space plays or pauses the range, as the panel's button does, and Home
 takes the playhead back to the range's start. A held Space, Enter or Shift+Enter is ignored, so it
@@ -110,6 +114,9 @@ function draw() {
     style,
   })
 
+  // The part being dragged across, over the lands and under the split lines, as on the whole-file view.
+  drawLivePart(context, livePart.value, axis, style.getPropertyValue('--color-ink'), height)
+
   // A split on the range's edge is drawn on it; one outside is off the canvas.
   const lineXs = split.splits.map((point) => axis.toX(point.seconds))
   drawSplitLines(
@@ -139,9 +146,20 @@ function frameWidth() {
   return frame.value?.getBoundingClientRect().width ?? 0
 }
 
-const { overPlayhead, dragging, tryGrab, onPointerMove, onPointerEnd } = usePlayheadDrag(() =>
-  stretchAxis(player.extent, frameWidth()),
-)
+const pointer = useStretchPointer({
+  extent: () => player.extent,
+  width: frameWidth,
+  show: (anchorSeconds, pointerSeconds) => {
+    split.narrowRange(anchorSeconds, pointerSeconds)
+  },
+  click: placeMarkAt,
+})
+const { overPlayhead, dragging, livePart, onPointerUp, onPointerCancel } = pointer
+
+function placeMarkAt(x: number) {
+  const axis = stretchAxis(player.extent, frameWidth())
+  if (axis !== null) split.placeMark(axis.toSeconds(x))
+}
 
 // Hovering the strip shows the frequency and level under the pointer, at the time under it.
 const {
@@ -159,24 +177,26 @@ const {
 // Another range stretches the view anew under a still pointer.
 watch([() => player.extent?.startSeconds, () => player.extent?.endSeconds], followReadout)
 
-// The drag and the readout both follow the pointer.
-function onFramePointerMove(event: PointerEvent) {
-  onPointerMove(event)
+// Both drags and the readout follow the pointer.
+function onPointerMove(event: PointerEvent) {
+  pointer.onPointerMove(event)
   showReadout(event)
 }
 
-// A press on the playhead drags it; any other places the mark, even next to a split's line.
+/*
+A press on the playhead drags it. Any other is the start of a drag across the range or a click that
+places the mark, even next to a split's line: which one shows on release.
+*/
 function onPointerDown(event: PointerEvent) {
   // Only the primary button: a right-click opens the browser's menu, not a mark.
   if (event.button !== 0) return
-  if (tryGrab(event)) return
-  const axis = stretchAxis(player.extent, frameWidth())
-  if (axis !== null) split.placeMark(axis.toSeconds(pointerX(event)))
+  if (pointer.tryGrabPlayhead(event)) return
+  pointer.startPress(event)
 }
 
 // A double-click on a split's line selects that split, and anywhere else moves the playhead there.
 function onDoubleClick(event: MouseEvent) {
-  if (event.button !== 0) return
+  if (event.button !== 0 || pointer.endedInDrag()) return
   const axis = stretchAxis(player.extent, frameWidth())
   if (axis === null) return
   const x = pointerX(event)
@@ -208,7 +228,12 @@ function addSplitFromKey(event: KeyboardEvent) {
 
 // Whether the key was the view's: a key it leaves alone is the browser's, and is not reported.
 function isKeyActedOn(event: KeyboardEvent) {
-  return isStretchKeyActedOn(event) || (event.key === 'Enter' && addSplitFromKey(event))
+  return (
+    // First, so Escape lets go of a drag before it means anything else.
+    pointer.isDragKeyActedOn(event) ||
+    isStretchKeyActedOn(event) ||
+    (event.key === 'Enter' && addSplitFromKey(event))
+  )
 }
 
 /*
@@ -240,6 +265,7 @@ watch(
     split.splits.map((point) => point.confidence?.band),
     split.selectedSplit?.id,
     split.markSeconds,
+    livePart.value,
     playheadSeconds(),
   ],
   draw,
@@ -260,14 +286,14 @@ watch(
       :aria-valuenow="sliderSeconds"
       :aria-valuetext="formatHundredths(sliderSeconds)"
       class="size-full select-none"
-      :class="{ 'cursor-ew-resize': overPlayhead || dragging }"
+      :class="{ 'cursor-ew-resize': dragging || (overPlayhead && livePart === null) }"
       @pointerdown="onPointerDown"
       @dblclick="onDoubleClick"
-      @pointermove="onFramePointerMove"
+      @pointermove="onPointerMove"
       @pointerleave="hideReadout"
-      @pointerup="onPointerEnd"
-      @pointercancel="onPointerEnd"
-      @lostpointercapture="onPointerEnd"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerCancel"
+      @lostpointercapture="onPointerCancel"
     >
       <canvas
         ref="canvas"
