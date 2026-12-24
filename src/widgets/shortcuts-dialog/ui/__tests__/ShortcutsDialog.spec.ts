@@ -77,6 +77,17 @@ describe('ShortcutsDialog', () => {
     expect(section?.textContent).toContain('Mark the selected split as checked')
   })
 
+  it('gives the playhead the arrows and the selected split , / . in the Split view’s section', async () => {
+    await openDialog()
+
+    const section = [...(dialog()?.querySelectorAll('section') ?? [])].find((candidate) =>
+      candidate.textContent?.startsWith('Split view'),
+    )
+
+    expect(section?.textContent).toContain('Left / RightMove the playhead 100 ms')
+    expect(section?.textContent).toContain(', / .Move the selected split 10 ms')
+  })
+
   it('says in the Track list’s section that a row selects its track and a Start time its split', async () => {
     await openDialog()
 

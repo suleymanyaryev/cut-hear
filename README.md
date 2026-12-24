@@ -59,10 +59,11 @@ Dashed boxes are ffmpeg.wasm commands; the rest is the app's own code. Each step
 
 ## Running it
 
-You need Node 24 (pinned in `mise.toml`), pnpm and desktop Chrome.
+You need Node 24, pnpm and desktop Chrome. `mise install` gets Node, and Gitleaks for the commit hook, in the versions from `mise.toml`.
 
 ```sh
 pnpm install
+git config core.hooksPath .githooks   # once per clone: refuses commits that hold a secret
 pnpm dev        # then open the printed URL in Chrome
 ```
 

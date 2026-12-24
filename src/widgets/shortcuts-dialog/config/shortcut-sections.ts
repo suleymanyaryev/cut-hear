@@ -28,7 +28,7 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
         input: 'Drag',
         does: 'Move the playhead along the audition; a playing audition pauses while it is held',
       },
-      { input: 'Left / Right', does: 'Move the selected split 10 ms (Shift: 100 ms)' },
+      { input: ', / .', does: 'Move the selected split 10 ms (Shift: 100 ms)' },
       { input: 'Delete / Backspace', does: 'Delete the selected split' },
       {
         input: '[ / ]',
@@ -43,7 +43,7 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
         does: 'Mark the selected split as checked: it keeps its place and leaves the walk',
       },
       { input: 'Space', does: 'Play or pause the audition' },
-      { input: ', / .', does: 'Move the playhead 100 ms back or forward (Shift: 1 s)' },
+      { input: 'Left / Right', does: 'Move the playhead 100 ms back or forward (Shift: 1 s)' },
       { input: 'Home', does: 'Go back to the audition’s start' },
     ],
   },
