@@ -1,0 +1,47 @@
+version: 2
+
+updates:
+  # The "npm" ecosystem also covers pnpm (it reads pnpm-lock.yaml).
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+    # Compromised or broken releases are usually pulled within days.
+    # Security updates ignore this delay.
+    cooldown:
+      default-days: 5
+    open-pull-requests-limit: 10
+
+    groups:
+      # Packages that must move together.
+      ffmpeg:
+        patterns: ['@ffmpeg/*']
+      vue:
+        patterns: ['vue', 'vue-tsc', '@vue/tsconfig', '@vue/test-utils', '@vitejs/plugin-vue']
+      tailwind:
+        patterns: ['tailwindcss', '@tailwindcss/*']
+      vitest:
+        patterns: ['vitest', '@vitest/*']
+      eslint:
+        patterns: ['eslint', '@eslint/*', 'eslint-*', '@vue/eslint-config-*', 'vue-eslint-parser']
+
+    ignore:
+      # Minor and patch updates only: majors are planned by hand.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      # Below 1.0 a minor can break, and the cuts depend on the ffmpeg version.
+      - dependency-name: '@ffmpeg/*'
+        update-types: ['version-update:semver-minor']
+
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+    cooldown:
+      default-days: 5
+    groups:
+      # upload-pages-artifact and deploy-pages must match, so all actions share one PR.
+      actions:
+        patterns: ['*']
