@@ -55,7 +55,7 @@
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-sonarjs": "4.2.3",
     "eslint-plugin-unicorn": "77.0.0",
-    "eslint-plugin-vue": "~10.13.0",
+    "eslint-plugin-vue": "~10.14.0",
     "jiti": "^2.7.0",
     "jscpd": "^5.4.4",
     "jsdom": "^30.0.1",
